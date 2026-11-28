@@ -1,50 +1,8 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import CartaoProduto from '@/components/CartaoProduto'
-import type { Categoria, Produto, CartaoDoCardapio } from '@/lib/tipos'
-
-function montarCartoes(produtos: Produto[]): CartaoDoCardapio[] {
-  const cartoes: CartaoDoCardapio[] = []
-  const porGrupo = new Map<string, Produto[]>()
-
-  for (const p of produtos) {
-    if (p.product_group) {
-      const lista = porGrupo.get(p.product_group) ?? []
-      lista.push(p)
-      porGrupo.set(p.product_group, lista)
-    } else {
-      cartoes.push({
-        chave: p.id,
-        nome: p.name,
-        descricao: p.description,
-        precoAPartirDe: p.price_cents,
-        idDoLink: p.id,
-        tamanhos: p.size_label ? [p.size_label] : [],
-        encomenda: !p.is_ready_made,
-        prontaEntrega: p.is_ready_made,
-        imagePath: p.image_path,
-      })
-    }
-  }
-
-  for (const [grupo, lista] of porGrupo) {
-    const ordenados = [...lista].sort((a, b) => a.price_cents - b.price_cents)
-    const menor = ordenados[0]
-    cartoes.push({
-      chave: grupo,
-      nome: menor.name.replace(menor.size_label ?? '', '').trim() || menor.name,
-      descricao: menor.description,
-      precoAPartirDe: menor.price_cents,
-      idDoLink: menor.id,
-      tamanhos: ordenados.map((p) => p.size_label).filter((t): t is string => !!t),
-      encomenda: ordenados.some((p) => !p.is_ready_made),
-      prontaEntrega: ordenados.every((p) => p.is_ready_made),
-      imagePath: menor.image_path,
-    })
-  }
-
-  return cartoes.sort((a, b) => a.precoAPartirDe - b.precoAPartirDe)
-}
+import { CAMPOS_PRODUTO, montarCartoes } from '@/lib/cardapio'
+import type { Categoria, Produto } from '@/lib/tipos'
 
 export default function Cardapio() {
   const [categorias, setCategorias] = useState<Categoria[] | null>(null)
@@ -60,9 +18,7 @@ export default function Cardapio() {
         supabase.from('categories').select('id, name').order('name'),
         supabase
           .from('products')
-          .select(
-            'id, category_id, name, description, price_cents, size_label, product_group, production_type, is_ready_made, image_path',
-          )
+          .select(CAMPOS_PRODUTO)
           .eq('active', true)
           .is('deleted_at', null)
           .order('name'),
@@ -73,7 +29,7 @@ export default function Cardapio() {
       if (resProdutos.error) return setErro(resProdutos.error.message)
 
       setCategorias(resCategorias.data as Categoria[])
-      setProdutos(resProdutos.data as Produto[])
+      setProdutos(resProdutos.data as unknown as Produto[])
     }
 
     carregar()
