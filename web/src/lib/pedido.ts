@@ -42,7 +42,7 @@ export function respostaValida(x: unknown): x is RespostaPedido {
 
 export type ErroPedido = {
   mensagem: string
-  acao: 'agendamento' | 'carrinho' | 'dados' | null
+  acao: 'agendamento' | 'carrinho' | 'dados' | 'whatsapp' | null
 }
 
 // O banco devolve mensagens em portugues SEM acento; aqui reconhecemos o trecho
@@ -74,8 +74,8 @@ export function traduzirErroPedido(texto: string): ErroPedido {
   if (t.includes('aguardando confirmacao')) {
     return {
       mensagem:
-        'Você já tem um pedido aguardando confirmação da loja. Espere a resposta pelo WhatsApp antes de fazer outro.',
-      acao: null,
+        'Você já tem pedidos aguardando confirmação da loja. Para editar, acrescentar itens ou tirar dúvidas, fale com a gente pelo WhatsApp.',
+      acao: 'whatsapp',
     }
   }
   if (t.includes('telefone valido')) {

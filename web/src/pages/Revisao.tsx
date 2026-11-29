@@ -16,7 +16,7 @@ import {
 } from '@/lib/pedido'
 import { supabase } from '@/lib/supabase'
 import { useCarrinho } from '@/lib/useCarrinho'
-import { linkWhatsapp } from '@/lib/whatsapp'
+import { linkContatoPendente, linkWhatsapp } from '@/lib/whatsapp'
 
 const LIMITE_NOTAS = 500
 
@@ -431,6 +431,17 @@ export default function Revisao() {
               <Link to="/carrinho" className={linkAcao}>
                 Ver carrinho
               </Link>
+            )}
+            {erro.acao === 'whatsapp' && numeroWhatsappValido() && (
+              <a
+                href={linkContatoPendente(cliente.nome)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-sucesso px-6 font-semibold text-white hover:opacity-90"
+              >
+                <MessageCircle className="size-5" aria-hidden="true" />
+                Falar com a loja no WhatsApp
+              </a>
             )}
             {erro.acao === 'dados' && (
               <Link to="/dados" className={linkAcao}>

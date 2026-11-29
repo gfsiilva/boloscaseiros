@@ -40,6 +40,12 @@ export function montarMensagem(pedido: PedidoEnviado): string {
   ].join('\n')
 }
 
+// Link para o cliente falar com a loja quando ja tem pedido aguardando confirmacao
+export function linkContatoPendente(nome: string): string {
+  const texto = `Olá! Sou ${nome} e já tenho um pedido aguardando confirmação no site da ${NOME_LOJA}. Quero editar, acrescentar itens ou tirar uma dúvida.`
+  return `https://wa.me/${NUMERO_WHATSAPP}?text=${encodeURIComponent(texto)}`
+}
+
 export function linkWhatsapp(pedido: PedidoEnviado): string {
   return `https://wa.me/${NUMERO_WHATSAPP}?text=${encodeURIComponent(montarMensagem(pedido))}`
 }
