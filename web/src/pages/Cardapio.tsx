@@ -1,11 +1,17 @@
-import { useEffect, useState } from 'react'
-import { Search } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Check, Search, SlidersHorizontal } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import CartaoProduto from '@/components/CartaoProduto'
 import { CAMPOS_PRODUTO, montarCartoes } from '@/lib/cardapio'
 import type { CartaoDoCardapio, Categoria, Produto } from '@/lib/tipos'
 
 type Ordem = 'menor-preco' | 'maior-preco' | 'nome'
+
+const ORDENS: { valor: Ordem; texto: string }[] = [
+  { valor: 'menor-preco', texto: 'Menor preço' },
+  { valor: 'maior-preco', texto: 'Maior preço' },
+  { valor: 'nome', texto: 'Nome (A a Z)' },
+]
 
 // Tira acentos e maiusculas para a busca achar "limao" em "Limão"
 function simplificar(texto: string): string {
@@ -32,6 +38,8 @@ export default function Cardapio() {
   const [ativa, setAtiva] = useState<string>('todas')
   const [busca, setBusca] = useState('')
   const [ordem, setOrdem] = useState<Ordem>('menor-preco')
+  const [menuAberto, setMenuAberto] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     let cancelado = false
@@ -62,6 +70,27 @@ export default function Cardapio() {
     }
   }, [])
 
+  // Com o menu aberto: toque fora ou tecla Esc fecham
+  useEffect(() => {
+    if (!menuAberto) return
+
+    const aoTocarFora = (e: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuAberto(false)
+      }
+    }
+    const aoApertarTecla = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuAberto(false)
+    }
+
+    document.addEventListener('pointerdown', aoTocarFora)
+    document.addEventListener('keydown', aoApertarTecla)
+    return () => {
+      document.removeEventListener('pointerdown', aoTocarFora)
+      document.removeEventListener('keydown', aoApertarTecla)
+    }
+  }, [menuAberto])
+
   if (erro) {
     return <p className="text-destructive">Não foi possível carregar o cardápio: {erro}</p>
   }
@@ -91,8 +120,8 @@ export default function Cardapio() {
       <h1 className="text-3xl">Nosso cardápio</h1>
       <p className="mt-1 text-muted-foreground">Bolos caseiros para todas as ocasiões.</p>
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_16rem]">
-        <div className="relative">
+      <div className="mt-5 flex gap-2">
+        <div className="relative min-w-0 flex-1">
           <label htmlFor="busca" className="sr-only">
             Buscar bolo
           </label>
@@ -111,20 +140,53 @@ export default function Cardapio() {
           />
         </div>
 
-        <div>
-          <label htmlFor="ordem" className="sr-only">
-            Ordenar por
-          </label>
-          <select
-            id="ordem"
-            value={ordem}
-            onChange={(e) => setOrdem(e.target.value as Ordem)}
-            className={`${campo} px-4`}
+        <div ref={menuRef} className="relative shrink-0">
+          <button
+            type="button"
+            aria-label="Ordenar o cardápio"
+            aria-haspopup="menu"
+            aria-expanded={menuAberto}
+            onClick={() => setMenuAberto((aberto) => !aberto)}
+            className="relative flex size-12 items-center justify-center rounded-xl border border-bege bg-white text-marrom hover:border-dourado focus:border-caramelo focus:outline-none focus:ring-2 focus:ring-caramelo/30"
           >
-            <option value="menor-preco">Ordenar: menor preço</option>
-            <option value="maior-preco">Ordenar: maior preço</option>
-            <option value="nome">Ordenar: nome (A a Z)</option>
-          </select>
+            <SlidersHorizontal className="size-5" aria-hidden="true" />
+            {ordem !== 'menor-preco' && (
+              <span
+                className="absolute right-2 top-2 size-2.5 rounded-full bg-caramelo-escuro"
+                aria-hidden="true"
+              />
+            )}
+          </button>
+
+          {menuAberto && (
+            <div
+              role="menu"
+              aria-label="Ordenar por"
+              className="absolute right-0 top-full z-30 mt-2 w-56 rounded-xl border border-bege bg-white p-1 shadow-lg"
+            >
+              <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-marrom-suave">
+                Ordenar por
+              </p>
+              {ORDENS.map((o) => (
+                <button
+                  key={o.valor}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={ordem === o.valor}
+                  onClick={() => {
+                    setOrdem(o.valor)
+                    setMenuAberto(false)
+                  }}
+                  className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 text-left text-sm hover:bg-pessego ${
+                    ordem === o.valor ? 'font-semibold text-caramelo-escuro' : 'text-marrom'
+                  }`}
+                >
+                  {o.texto}
+                  {ordem === o.valor && <Check className="size-4" aria-hidden="true" />}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
