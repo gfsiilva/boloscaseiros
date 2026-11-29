@@ -43,7 +43,7 @@ export default function CartaoProduto({ cartao }: { cartao: CartaoDoCardapio }) 
         )}
 
         <p className="mt-auto pt-2 text-base font-semibold text-primary sm:text-lg">
-          {variosTamanhos || !cartao.prontaEntrega ? 'a partir de ' : ''}
+          {variosTamanhos ? 'a partir de ' : ''}
           {formatarReais(cartao.precoAPartirDe)}
         </p>
       </div>

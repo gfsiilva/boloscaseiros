@@ -91,7 +91,7 @@ export default function Cardapio() {
       <h1 className="text-3xl">Nosso cardápio</h1>
       <p className="mt-1 text-muted-foreground">Bolos caseiros para todas as ocasiões.</p>
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_13rem]">
+      <div className="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_16rem]">
         <div className="relative">
           <label htmlFor="busca" className="sr-only">
             Buscar bolo
