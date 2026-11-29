@@ -36,6 +36,17 @@ type LinhaProduto = {
   deleted_at: string | null
 }
 
+type LinhaAdicional = {
+  id: string
+  price_cents: number
+  active: boolean
+}
+
+type LinhaCracha = {
+  product_id: string
+  addon_id: string
+}
+
 type LinhaSabor = {
   id: string
   price_cents: number
@@ -88,6 +99,31 @@ export default function Revisao() {
           sabores = (rSab.data ?? []) as unknown as LinhaSabor[]
         }
 
+        // Adicionais: preco atual, se ainda estao ativos e se o bolo ainda os aceita (cracha)
+        const adicionalIds = [
+          ...new Set(itens.flatMap((i) => i.adicionais.map((a) => a.id))),
+        ]
+        let adicionaisAtuais: LinhaAdicional[] = []
+        let crachas: LinhaCracha[] = []
+        if (adicionalIds.length > 0) {
+          const rAd = await supabase
+            .from('addons')
+            .select('id, price_cents, active')
+            .in('id', adicionalIds)
+          if (rAd.error) throw rAd.error
+          adicionaisAtuais = (rAd.data ?? []) as unknown as LinhaAdicional[]
+
+          const rCr = await supabase
+            .from('product_addons')
+            .select('product_id, addon_id')
+            .in('product_id', produtoIds)
+            .in('addon_id', adicionalIds)
+          if (rCr.error) throw rCr.error
+          crachas = (rCr.data ?? []) as unknown as LinhaCracha[]
+        }
+        const mapaAdicionais = new Map(adicionaisAtuais.map((a) => [a.id, a]))
+        const conjuntoCrachas = new Set(crachas.map((c) => `${c.product_id}|${c.addon_id}`))
+
         const mapaProdutos = new Map(produtos.map((p) => [p.id, p]))
         const mapaSabores = new Map(sabores.map((s) => [s.id, s]))
         const precos: Record<string, number> = {}
@@ -109,6 +145,26 @@ export default function Revisao() {
           } else {
             precos[item.id] = p.price_cents
           }
+        }
+
+        // soma os adicionais (preco atual do banco) ao preco-base de cada item
+        for (const item of itens) {
+          if (item.adicionais.length === 0 || indisponiveis.includes(item.id)) continue
+          let soma = 0
+          let valido = true
+          for (const a of item.adicionais) {
+            const atual = mapaAdicionais.get(a.id)
+            if (!atual || !atual.active || !conjuntoCrachas.has(`${item.produtoId}|${a.id}`)) {
+              valido = false
+              break
+            }
+            soma += atual.price_cents
+          }
+          if (!valido) {
+            indisponiveis.push(item.id)
+            continue
+          }
+          precos[item.id] = (precos[item.id] ?? 0) + soma
         }
 
         if (!cancelado) setConferencia({ estado: 'ok', precos, indisponiveis })
@@ -196,6 +252,7 @@ export default function Revisao() {
           product_id: i.produtoId,
           quantity: i.quantidade,
           ...(i.saborId ? { flavor_id: i.saborId } : {}),
+          addon_ids: i.adicionais.map((a) => a.id),
         })),
         p_notes: observacoes === '' ? null : observacoes,
       })
@@ -230,6 +287,7 @@ export default function Revisao() {
           quantidade: i.quantidade,
           precoUnitarioCentavos: precoDoItem(i),
           observacoes: i.observacoes.trim(),
+          adicionais: i.adicionais.map((a) => a.nome),
         })),
       }
       salvarPedidoEnviado(pedido)
@@ -307,6 +365,11 @@ export default function Revisao() {
                   </p>
                   {item.nomeSabor && (
                     <p className="text-sm text-marrom-suave">Sabor: {item.nomeSabor}</p>
+                  )}
+                  {item.adicionais.length > 0 && (
+                    <p className="text-sm text-marrom-suave">
+                      Adicionais: {item.adicionais.map((a) => a.nome).join(', ')}
+                    </p>
                   )}
                   {item.observacoes.trim() !== '' && (
                     <p className="break-words text-sm text-marrom-suave">

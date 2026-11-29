@@ -20,7 +20,8 @@ export function montarMensagem(pedido: PedidoEnviado): string {
   const linhasItens = pedido.itens.map((i) => {
     const sabor = i.nomeSabor ? ` (${i.nomeSabor})` : ''
     const obs = i.observacoes !== '' ? ` - Obs.: ${i.observacoes}` : ''
-    return `- ${i.quantidade}x ${nomeDoItem(i)}${sabor}${obs}`
+    const extras = i.adicionais.length > 0 ? ` - Adicionais: ${i.adicionais.join(', ')}` : ''
+    return `- ${i.quantidade}x ${nomeDoItem(i)}${sabor}${extras}${obs}`
   })
 
   return [

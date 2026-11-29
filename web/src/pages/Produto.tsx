@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { Minus, Plus } from 'lucide-react'
+import { Check, ChevronDown, Minus, Plus } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { formatarReais } from '@/lib/dinheiro'
 import { useCarrinho } from '@/lib/useCarrinho'
@@ -25,8 +25,25 @@ type Sabor = {
   sort_order: number
 }
 
+type AdicionalDoBanco = {
+  id: string
+  name: string
+  group_name: string
+  weight_grams: number | null
+  price_cents: number
+}
+
+type Cracha = {
+  product_id: string
+  addon_id: string
+}
+
 const CAMPOS =
   'id, name, description, price_cents, size_label, product_group, is_ready_made, max_per_order, preparation_lead_time_hours'
+
+// Uma linha de lista: sem caixa, so uma linha fina embaixo. Altura de toque mantida (44 px).
+const LINHA =
+  'flex min-h-11 w-full items-center gap-3 border-b border-border py-2 text-left text-sm transition hover:bg-muted/40'
 
 function textoDoPrazo(horas: number): string {
   if (horas % 24 === 0) {
@@ -43,11 +60,15 @@ export default function Produto() {
 
   const [produtos, setProdutos] = useState<ProdutoDetalhe[] | null>(null)
   const [sabores, setSabores] = useState<Sabor[]>([])
+  const [todosAdicionais, setTodosAdicionais] = useState<AdicionalDoBanco[]>([])
+  const [crachas, setCrachas] = useState<Cracha[]>([])
   const [naoEncontrado, setNaoEncontrado] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
 
   const [produtoId, setProdutoId] = useState<string>('')
   const [saborId, setSaborId] = useState<string>('')
+  const [escolhidos, setEscolhidos] = useState<string[]>([])
+  const [adicionaisAbertos, setAdicionaisAbertos] = useState(false)
   const [quantidade, setQuantidade] = useState(1)
   const [observacoes, setObservacoes] = useState('')
 
@@ -81,22 +102,58 @@ export default function Produto() {
         lista = (irmaos as ProdutoDetalhe[]).sort((a, b) => a.price_cents - b.price_cents)
       }
 
+      const idsDaLista = lista.map((p) => p.id)
+
       const { data: dadosSabores, error: erroSabores } = await supabase
         .from('product_flavors')
         .select('id, product_id, name, price_cents, sort_order')
-        .in('product_id', lista.map((p) => p.id))
+        .in('product_id', idsDaLista)
         .eq('active', true)
         .order('sort_order')
       if (cancelado) return
       if (erroSabores) return setErro(erroSabores.message)
 
+      // Adicionais sao um EXTRA: se a busca falhar, o bolo segue a venda sem eles
+      let listaAdicionais: AdicionalDoBanco[] = []
+      let listaCrachas: Cracha[] = []
+      const { data: dadosCrachas, error: erroCrachas } = await supabase
+        .from('product_addons')
+        .select('product_id, addon_id')
+        .in('product_id', idsDaLista)
+      if (cancelado) return
+      if (erroCrachas) {
+        console.error('Nao foi possivel carregar os adicionais:', erroCrachas)
+      } else {
+        listaCrachas = (dadosCrachas ?? []) as Cracha[]
+        const idsAdicionais = [...new Set(listaCrachas.map((c) => c.addon_id))]
+        if (idsAdicionais.length > 0) {
+          const { data: dadosAdicionais, error: erroAdicionais } = await supabase
+            .from('addons')
+            .select('id, name, group_name, weight_grams, price_cents')
+            .in('id', idsAdicionais)
+            .eq('active', true)
+            .order('group_name')
+            .order('sort_order')
+          if (cancelado) return
+          if (erroAdicionais) {
+            console.error('Nao foi possivel carregar os adicionais:', erroAdicionais)
+            listaCrachas = []
+          } else {
+            listaAdicionais = (dadosAdicionais ?? []) as AdicionalDoBanco[]
+          }
+        }
+      }
+
       const todosSabores = dadosSabores as Sabor[]
       const primeiro = todosSabores.find((s) => s.product_id === escolhido.id)
 
       setSabores(todosSabores)
+      setTodosAdicionais(listaAdicionais)
+      setCrachas(listaCrachas)
       setProdutos(lista)
       setProdutoId(escolhido.id)
       setSaborId(primeiro?.id ?? '')
+      setEscolhidos([])
     }
 
     carregar()
@@ -131,9 +188,36 @@ export default function Produto() {
   const produto = produtos.find((p) => p.id === produtoId) ?? produtos[0]
   const saboresDoProduto = sabores.filter((s) => s.product_id === produto.id)
   const sabor = saboresDoProduto.find((s) => s.id === saborId) ?? null
-  const precoUnitario = sabor ? sabor.price_cents : produto.price_cents
+  const precoBase = sabor ? sabor.price_cents : produto.price_cents
   const nomeDoBolo =
     produto.name.replace(produto.size_label ?? '', '').trim() || produto.name
+
+  // Adicionais que ESTE tamanho aceita (o cracha) e os que o cliente marcou entre eles
+  const idsAceitos = new Set(
+    crachas.filter((c) => c.product_id === produto.id).map((c) => c.addon_id),
+  )
+  const adicionaisDoProduto = todosAdicionais.filter((a) => idsAceitos.has(a.id))
+  const selecionados = adicionaisDoProduto.filter((a) => escolhidos.includes(a.id))
+  const somaAdicionais = selecionados.reduce((soma, a) => soma + a.price_cents, 0)
+  const precoUnitario = precoBase + somaAdicionais
+
+  const grupos = adicionaisDoProduto.reduce<{ nome: string; itens: AdicionalDoBanco[] }[]>(
+    (acc, a) => {
+      const grupo = acc.find((g) => g.nome === a.group_name)
+      if (grupo) grupo.itens.push(a)
+      else acc.push({ nome: a.group_name, itens: [a] })
+      return acc
+    },
+    [],
+  )
+
+  function alternarAdicional(adicionalId: string) {
+    setEscolhidos((atuais) =>
+      atuais.includes(adicionalId)
+        ? atuais.filter((x) => x !== adicionalId)
+        : [...atuais, adicionalId],
+    )
+  }
 
   function trocarTamanho(novoId: string) {
     const nomeAtual = sabor?.name
@@ -152,6 +236,11 @@ export default function Produto() {
       nomeProduto: nomeDoBolo,
       tamanho: produto.size_label,
       nomeSabor: sabor?.name ?? null,
+      adicionais: selecionados.map((a) => ({
+        id: a.id,
+        nome: a.name,
+        precoCentavos: a.price_cents,
+      })),
       precoUnitarioCentavos: precoUnitario,
       quantidade,
       maxPorPedido: produto.max_per_order,
@@ -160,12 +249,6 @@ export default function Produto() {
     setAdicionado(true)
     window.setTimeout(() => setAdicionado(false), 4000)
   }
-  const classeCaixa = (selecionada: boolean) =>
-    `min-h-11 rounded-xl border px-4 py-2 text-left text-sm transition ${
-      selecionada
-        ? 'border-primary bg-card ring-2 ring-primary'
-        : 'border-border bg-card hover:border-dourado'
-    }`
 
   return (
     <section>
@@ -178,7 +261,7 @@ export default function Produto() {
           Foto em breve
         </div>
 
-        <div>
+        <div className="min-w-0">
           <div className="flex flex-wrap gap-2">
             {produto.is_ready_made ? (
               <span className="rounded-full bg-sucesso px-2.5 py-0.5 text-xs text-white">
@@ -199,18 +282,29 @@ export default function Produto() {
           {produtos.length > 1 && (
             <div className="mt-6">
               <h2 className="text-sm font-semibold">Tamanho</h2>
-              <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Tamanho">
-                {produtos.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    aria-pressed={p.id === produto.id}
-                    className={classeCaixa(p.id === produto.id)}
-                    onClick={() => trocarTamanho(p.id)}
-                  >
-                    {p.size_label ?? p.name}
-                  </button>
-                ))}
+              <div
+                className="mt-2 grid gap-1 rounded-xl bg-muted p-1 sm:auto-cols-fr sm:grid-flow-col"
+                role="group"
+                aria-label="Tamanho"
+              >
+                {produtos.map((p) => {
+                  const marcado = p.id === produto.id
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      aria-pressed={marcado}
+                      onClick={() => trocarTamanho(p.id)}
+                      className={`min-h-11 rounded-lg px-3 py-1.5 text-center text-sm transition ${
+                        marcado
+                          ? 'bg-card font-semibold text-foreground shadow-sm'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {p.size_label ?? p.name}
+                    </button>
+                  )
+                })}
               </div>
             </div>
           )}
@@ -218,22 +312,125 @@ export default function Produto() {
           {saboresDoProduto.length > 0 && (
             <div className="mt-6">
               <h2 className="text-sm font-semibold">Sabor</h2>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2" role="group" aria-label="Sabor">
-                {saboresDoProduto.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    aria-pressed={s.id === saborId}
-                    className={classeCaixa(s.id === saborId)}
-                    onClick={() => setSaborId(s.id)}
-                  >
-                    <span className="block">{s.name}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {formatarReais(s.price_cents)}
-                    </span>
-                  </button>
-                ))}
+              <div
+                className="mt-1 grid sm:grid-cols-2 sm:gap-x-8"
+                role="group"
+                aria-label="Sabor"
+              >
+                {saboresDoProduto.map((s) => {
+                  const marcado = s.id === saborId
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      aria-pressed={marcado}
+                      className={LINHA}
+                      onClick={() => setSaborId(s.id)}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`flex size-4 shrink-0 items-center justify-center rounded-full border ${
+                          marcado ? 'border-primary' : 'border-muted-foreground/50'
+                        }`}
+                      >
+                        {marcado && <span className="size-2 rounded-full bg-primary" />}
+                      </span>
+                      <span className={`min-w-0 flex-1 ${marcado ? 'font-semibold' : ''}`}>
+                        {s.name}
+                      </span>
+                      <span className="shrink-0 text-muted-foreground">
+                        {formatarReais(s.price_cents)}
+                      </span>
+                    </button>
+                  )
+                })}
               </div>
+            </div>
+          )}
+
+          {grupos.length > 0 && (
+            <div className="mt-6">
+              <button
+                type="button"
+                aria-expanded={adicionaisAbertos}
+                onClick={() => setAdicionaisAbertos((aberto) => !aberto)}
+                className="flex min-h-11 w-full items-center justify-between gap-3 border-b border-border py-2 text-left"
+              >
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold">Adicionais (opcional)</span>
+                  {selecionados.length > 0 && (
+                    <span className="block text-xs text-primary">
+                      {selecionados.length === 1
+                        ? '1 escolhido'
+                        : `${selecionados.length} escolhidos`}{' '}
+                      · + {formatarReais(somaAdicionais)}
+                    </span>
+                  )}
+                </span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className={`size-5 shrink-0 text-muted-foreground transition-transform ${
+                    adicionaisAbertos ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {adicionaisAbertos && (
+                <>
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    Escolha quantos quiser. O valor é somado a cada bolo.
+                  </p>
+                  {grupos.map((grupo) => (
+                    <div key={grupo.nome} className="mt-4">
+                      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        {grupo.nome}
+                      </h3>
+                      <div
+                        className="mt-1 grid sm:grid-cols-2 sm:gap-x-8"
+                        role="group"
+                        aria-label={grupo.nome}
+                      >
+                        {grupo.itens.map((a) => {
+                          const marcado = escolhidos.includes(a.id)
+                          return (
+                            <button
+                              key={a.id}
+                              type="button"
+                              aria-pressed={marcado}
+                              className={LINHA}
+                              onClick={() => alternarAdicional(a.id)}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className={`flex size-4 shrink-0 items-center justify-center rounded border ${
+                                  marcado
+                                    ? 'border-primary bg-primary text-primary-foreground'
+                                    : 'border-muted-foreground/50'
+                                }`}
+                              >
+                                {marcado && <Check className="size-3" />}
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className={`block ${marcado ? 'font-semibold' : ''}`}>
+                                  {a.name}
+                                </span>
+                                {a.weight_grams ? (
+                                  <span className="block text-xs text-muted-foreground">
+                                    {a.weight_grams} g
+                                  </span>
+                                ) : null}
+                              </span>
+                              <span className="shrink-0 text-muted-foreground">
+                                + {formatarReais(a.price_cents)}
+                              </span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </>
+              )}
             </div>
           )}
 

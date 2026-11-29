@@ -50,6 +50,11 @@ export default function Confirmacao() {
                 {item.nomeSabor && (
                   <p className="text-sm text-marrom-suave">Sabor: {item.nomeSabor}</p>
                 )}
+                {item.adicionais.length > 0 && (
+                  <p className="text-sm text-marrom-suave">
+                    Adicionais: {item.adicionais.join(', ')}
+                  </p>
+                )}
                 {item.observacoes !== '' && (
                   <p className="break-words text-sm text-marrom-suave">Obs.: {item.observacoes}</p>
                 )}

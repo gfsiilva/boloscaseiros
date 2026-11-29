@@ -1,3 +1,9 @@
+export type Adicional = {
+  id: string
+  nome: string
+  precoCentavos: number
+}
+
 export type ItemCarrinho = {
   id: string
   produtoId: string
@@ -5,6 +11,7 @@ export type ItemCarrinho = {
   nomeProduto: string
   tamanho: string | null
   nomeSabor: string | null
+  adicionais: Adicional[]
   precoUnitarioCentavos: number
   quantidade: number
   maxPorPedido: number
@@ -19,14 +26,24 @@ export type Acao =
   | { tipo: 'remover'; id: string }
   | { tipo: 'limpar' }
 
+// Identifica o CONJUNTO de adicionais (a ordem da escolha nao importa)
+export function chaveAdicionais(adicionais: Adicional[]): string {
+  return adicionais
+    .map((a) => a.id)
+    .sort()
+    .join(',')
+}
+
 export function reduzir(itens: ItemCarrinho[], acao: Acao): ItemCarrinho[] {
   switch (acao.tipo) {
     case 'adicionar': {
+      const chaveNova = chaveAdicionais(acao.item.adicionais)
       const igual = itens.find(
         (i) =>
           i.produtoId === acao.item.produtoId &&
           i.saborId === acao.item.saborId &&
-          i.observacoes === acao.item.observacoes,
+          i.observacoes === acao.item.observacoes &&
+          chaveAdicionais(i.adicionais) === chaveNova,
       )
       if (igual) {
         return itens.map((i) =>
@@ -68,7 +85,20 @@ export function entradaCentavos(total: number): number {
 
 const CHAVE = 'juliete:carrinho:v1'
 
-function itemValido(x: unknown): x is ItemCarrinho {
+// Como o item pode estar salvo: carrinhos antigos nao tinham "adicionais"
+type ItemSalvo = Omit<ItemCarrinho, 'adicionais'> & { adicionais?: Adicional[] }
+
+function adicionalValido(x: unknown): x is Adicional {
+  if (typeof x !== 'object' || x === null) return false
+  const a = x as Record<string, unknown>
+  return (
+    typeof a.id === 'string' &&
+    typeof a.nome === 'string' &&
+    typeof a.precoCentavos === 'number'
+  )
+}
+
+function itemValido(x: unknown): x is ItemSalvo {
   if (typeof x !== 'object' || x === null) return false
   const i = x as Record<string, unknown>
   return (
@@ -79,7 +109,9 @@ function itemValido(x: unknown): x is ItemCarrinho {
     typeof i.precoUnitarioCentavos === 'number' &&
     typeof i.quantidade === 'number' &&
     typeof i.maxPorPedido === 'number' &&
-    typeof i.observacoes === 'string'
+    typeof i.observacoes === 'string' &&
+    (i.adicionais === undefined ||
+      (Array.isArray(i.adicionais) && i.adicionais.every(adicionalValido)))
   )
 }
 
@@ -88,7 +120,8 @@ export function lerSalvo(): ItemCarrinho[] {
     const bruto = window.localStorage.getItem(CHAVE)
     if (!bruto) return []
     const dados: unknown = JSON.parse(bruto)
-    return Array.isArray(dados) ? dados.filter(itemValido) : []
+    if (!Array.isArray(dados)) return []
+    return dados.filter(itemValido).map((i) => ({ ...i, adicionais: i.adicionais ?? [] }))
   } catch {
     return []
   }
@@ -101,6 +134,7 @@ export function salvar(itens: ItemCarrinho[]): void {
     // navegador sem armazenamento: o carrinho segue valendo so enquanto a aba estiver aberta
   }
 }
+
 export type Retirada = {
   slotId: string
   data: string
@@ -110,7 +144,8 @@ export type Retirada = {
 
 export type NovaRetirada = Omit<Retirada, 'assinatura'>
 
-// Identifica o conteudo do carrinho: se mudar, o horario escolhido deixa de valer
+// Identifica o conteudo do carrinho: se mudar, o horario escolhido deixa de valer.
+// Adicionais NAO entram: nao mudam pontos nem prazo, entao nao invalidam o horario.
 export function assinaturaCarrinho(itens: ItemCarrinho[]): string {
   return itens
     .map((i) => `${i.produtoId}|${i.saborId ?? ''}|${i.quantidade}`)

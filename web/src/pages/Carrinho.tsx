@@ -39,6 +39,11 @@ export default function Carrinho() {
                   <div className="min-w-0">
                     <h2 className="text-lg">{item.nomeProduto}</h2>
                     {detalhes && <p className="text-sm text-muted-foreground">{detalhes}</p>}
+                    {item.adicionais.length > 0 && (
+                      <p className="text-sm text-muted-foreground">
+                        Adicionais: {item.adicionais.map((a) => a.nome).join(', ')}
+                      </p>
+                    )}
                     {item.observacoes && (
                       <p className="mt-1 text-sm italic text-muted-foreground">
                         Obs.: {item.observacoes}

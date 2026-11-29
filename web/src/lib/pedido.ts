@@ -84,6 +84,13 @@ export function traduzirErroPedido(texto: string): ErroPedido {
   if (t.includes('informe seu nome')) {
     return { mensagem: 'Confira o seu nome.', acao: 'dados' }
   }
+  if (t.includes('adicional')) {
+    return {
+      mensagem:
+        'Algum adicional não está disponível para esse bolo. Remova o bolo no carrinho e adicione de novo, escolhendo os adicionais.',
+      acao: 'carrinho',
+    }
+  }
   if (t.includes('nao esta mais disponivel')) {
     return { mensagem: 'Um dos bolos do carrinho não está mais disponível.', acao: 'carrinho' }
   }
@@ -108,6 +115,7 @@ export type ItemEnviado = {
   nomeSabor: string | null
   quantidade: number
   precoUnitarioCentavos: number
+  adicionais: string[]
   observacoes: string
 }
 
@@ -125,7 +133,10 @@ export type PedidoEnviado = {
 
 const CHAVE_PEDIDO = 'juliete:pedido-enviado:v1'
 
-function itemEnviadoValido(x: unknown): x is ItemEnviado {
+// Recibos salvos antes dos adicionais nao tinham este campo
+type ItemEnviadoSalvo = Omit<ItemEnviado, 'adicionais'> & { adicionais?: string[] }
+
+function itemEnviadoValido(x: unknown): x is ItemEnviadoSalvo {
   if (typeof x !== 'object' || x === null) return false
   const i = x as Record<string, unknown>
   return (
@@ -134,7 +145,9 @@ function itemEnviadoValido(x: unknown): x is ItemEnviado {
     (i.nomeSabor === null || typeof i.nomeSabor === 'string') &&
     typeof i.quantidade === 'number' &&
     typeof i.precoUnitarioCentavos === 'number' &&
-    typeof i.observacoes === 'string'
+    typeof i.observacoes === 'string' &&
+    (i.adicionais === undefined ||
+      (Array.isArray(i.adicionais) && i.adicionais.every((a) => typeof a === 'string')))
   )
 }
 
@@ -166,7 +179,7 @@ export function lerPedidoEnviado(): PedidoEnviado | null {
         telefone: x.telefone,
         data: x.data,
         hora: x.hora,
-        itens: x.itens,
+        itens: x.itens.map((i: ItemEnviadoSalvo) => ({ ...i, adicionais: i.adicionais ?? [] })),
       }
     }
     return null

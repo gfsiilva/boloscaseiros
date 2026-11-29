@@ -120,6 +120,11 @@ export default function Dados() {
                 {item.nomeSabor && (
                   <p className="text-sm text-marrom-suave">Sabor: {item.nomeSabor}</p>
                 )}
+                {item.adicionais.length > 0 && (
+                  <p className="text-sm text-marrom-suave">
+                    Adicionais: {item.adicionais.map((a) => a.nome).join(', ')}
+                  </p>
+                )}
               </div>
               <p className="shrink-0 text-marrom">
                 {formatarReais(item.precoUnitarioCentavos * item.quantidade)}
