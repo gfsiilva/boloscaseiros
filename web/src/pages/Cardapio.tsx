@@ -38,7 +38,7 @@ export default function Cardapio() {
 
     async function carregar() {
       const [resCategorias, resProdutos] = await Promise.all([
-        supabase.from('categories').select('id, name').order('name'),
+        supabase.from('categories').select('id, name').eq('active', true).order('name'),
         supabase
           .from('products')
           .select(CAMPOS_PRODUTO)
