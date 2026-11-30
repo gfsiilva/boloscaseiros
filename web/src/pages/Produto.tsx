@@ -286,7 +286,9 @@ export default function Produto() {
             )}
           </div>
 
-          <h1 className="mt-2 text-3xl">{nomeDoBolo}</h1>
+          <h1 className="mt-2 text-3xl">
+            {produtos.length > 1 ? nomeDoBolo : produto.name}
+          </h1>
           {produto.description && (
             <p className="mt-2 text-muted-foreground">{produto.description}</p>
           )}
