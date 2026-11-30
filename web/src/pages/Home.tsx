@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import CartaoProduto from '@/components/CartaoProduto'
 import { CAMPOS_PRODUTO, montarCartoes } from '@/lib/cardapio'
 import { NOME_LOJA, NUMERO_WHATSAPP, numeroWhatsappValido } from '@/lib/loja'
+import { urlDaImagem } from '@/lib/imagens'
 import { supabase } from '@/lib/supabase'
 import type { CartaoDoCardapio, Produto } from '@/lib/tipos'
 
@@ -53,6 +54,8 @@ export default function Home() {
     }
   }, [])
 
+  const fotoHero = urlDaImagem(destaques?.find((c) => c.imagePath)?.imagePath)
+
   const linkWhatsapp = `https://wa.me/${NUMERO_WHATSAPP}?text=${encodeURIComponent(
     `Olá! Vim pelo site da ${NOME_LOJA} e gostaria de fazer uma encomenda.`,
   )}`
@@ -91,8 +94,16 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="flex aspect-[4/3] items-center justify-center rounded-3xl bg-pessego text-marrom-suave">
-          Foto em breve
+        <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-3xl bg-pessego text-marrom-suave">
+          {fotoHero ? (
+            <img
+              src={fotoHero}
+              alt="Bolo caseiro da Juliete"
+              className="absolute inset-0 size-full object-cover"
+            />
+          ) : (
+            'Foto em breve'
+          )}
         </div>
       </section>
 

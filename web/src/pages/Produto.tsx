@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router'
 import { Check, ChevronDown, Minus, Plus } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { formatarReais } from '@/lib/dinheiro'
+import { urlDaImagem } from '@/lib/imagens'
 import { useCarrinho } from '@/lib/useCarrinho'
 
 type ProdutoDetalhe = {
@@ -15,6 +16,7 @@ type ProdutoDetalhe = {
   is_ready_made: boolean
   max_per_order: number
   preparation_lead_time_hours: number
+  image_path: string | null
 }
 
 type Sabor = {
@@ -39,7 +41,7 @@ type Cracha = {
 }
 
 const CAMPOS =
-  'id, name, description, price_cents, size_label, product_group, is_ready_made, max_per_order, preparation_lead_time_hours'
+  'id, name, description, price_cents, size_label, product_group, is_ready_made, max_per_order, preparation_lead_time_hours, image_path'
 
 // Uma linha de lista: sem caixa, so uma linha fina embaixo. Altura de toque mantida (44 px).
 const LINHA =
@@ -192,6 +194,8 @@ export default function Produto() {
   const nomeDoBolo =
     produto.name.replace(produto.size_label ?? '', '').trim() || produto.name
 
+  const urlFoto = urlDaImagem(produto.image_path)
+
   // Adicionais que ESTE tamanho aceita (o cracha) e os que o cliente marcou entre eles
   const idsAceitos = new Set(
     crachas.filter((c) => c.product_id === produto.id).map((c) => c.addon_id),
@@ -257,8 +261,16 @@ export default function Produto() {
       </Link>
 
       <div className="mt-4 grid gap-6 md:grid-cols-2 md:gap-10">
-        <div className="flex aspect-[4/3] items-center justify-center rounded-2xl bg-muted text-sm text-muted-foreground">
-          Foto em breve
+        <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-2xl bg-muted text-sm text-muted-foreground">
+          {urlFoto ? (
+            <img
+              src={urlFoto}
+              alt={nomeDoBolo}
+              className="absolute inset-0 size-full object-cover"
+            />
+          ) : (
+            'Foto em breve'
+          )}
         </div>
 
         <div className="min-w-0">
