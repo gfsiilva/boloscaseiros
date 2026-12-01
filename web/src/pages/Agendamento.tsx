@@ -130,6 +130,9 @@ export default function Agendamento() {
   const diaAtivo = diaEscolhido ?? retirada?.data ?? primeiroComVaga ?? dias[0]?.date
   const horarios = dias.find((d) => d.date === diaAtivo)?.slots ?? []
 
+  // O dia escolhido tem horario cheio?
+  const temHorarioCheio = horarios.some((h) => h.reason === 'horario_cheio')
+
   if (dias.length === 0) {
     return (
       <section>
@@ -203,6 +206,13 @@ export default function Agendamento() {
           )
         })}
       </div>
+
+      {temHorarioCheio ? (
+        <p className="mt-4 rounded-xl bg-muted p-3 text-sm">
+          Os horários marcados como cheios já foram reservados. Escolha outro horário ou
+          outro dia.
+        </p>
+      ) : null}
 
       <p className="mt-4 text-xs text-muted-foreground">
         Os horários podem mudar conforme a nossa capacidade de produção. A vaga só fica
