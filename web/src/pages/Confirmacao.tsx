@@ -29,18 +29,18 @@ export default function Confirmacao() {
         </p>
       </div>
 
-      <div className="rounded-2xl border border-bege bg-white p-5">
+      <div className="rounded-2xl border border-border bg-white p-5">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-sm text-marrom-suave">Pedido</p>
             <p className="text-xl font-semibold text-marrom">#{codigoCurto(pedido.orderId)}</p>
           </div>
-          <span className="rounded-full border border-caramelo/40 bg-pessego px-3 py-1 text-sm font-semibold text-marrom">
+          <span className="rounded-full border border-primary/40 bg-muted px-3 py-1 text-sm font-semibold text-marrom">
             Aguardando confirmação
           </span>
         </div>
 
-        <ul className="mt-4 divide-y divide-bege border-t border-bege">
+        <ul className="mt-4 divide-y divide-border border-t border-border">
           {pedido.itens.map((item, indice) => (
             <li key={indice} className="flex items-start justify-between gap-3 py-3">
               <div className="min-w-0">
@@ -66,14 +66,14 @@ export default function Confirmacao() {
           ))}
         </ul>
 
-        <div className="border-t border-bege pt-4">
+        <div className="border-t border-border pt-4">
           <p className="text-sm text-marrom-suave">Retirada no local</p>
           <p className="text-marrom">
             {formatarDataCurta(pedido.data)} às {pedido.hora}
           </p>
         </div>
 
-        <dl className="mt-4 space-y-1 border-t border-bege pt-4 text-marrom">
+        <dl className="mt-4 space-y-1 border-t border-border pt-4 text-marrom">
           <div className="flex justify-between">
             <dt>Total</dt>
             <dd className="font-semibold">{formatarReais(pedido.totalCentavos)}</dd>
@@ -92,7 +92,7 @@ export default function Confirmacao() {
       <div className="space-y-3">
         <Link
           to="/"
-          className="flex min-h-12 w-full items-center justify-center rounded-full bg-caramelo-escuro px-8 font-semibold text-white hover:opacity-90"
+          className="flex min-h-12 w-full items-center justify-center rounded-full bg-primary px-8 font-semibold text-white hover:opacity-90"
         >
           Voltar para o início
         </Link>
@@ -104,7 +104,7 @@ export default function Confirmacao() {
               href={linkWhatsapp(pedido)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center font-semibold text-caramelo-escuro underline underline-offset-2"
+              className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-2"
             >
               Toque aqui para enviar o pedido
             </a>

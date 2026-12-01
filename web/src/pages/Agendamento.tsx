@@ -165,7 +165,7 @@ export default function Agendamento() {
                 selecionado
                   ? 'border-primary bg-primary text-primary-foreground'
                   : temVaga
-                    ? 'border-border bg-card hover:border-dourado'
+                    ? 'border-border bg-card hover:border-primary'
                     : 'border-border bg-muted text-muted-foreground opacity-60'
               }`}
             >
@@ -193,7 +193,7 @@ export default function Agendamento() {
                 selecionado
                   ? 'border-primary bg-card ring-2 ring-primary'
                   : h.ok
-                    ? 'border-border bg-card hover:border-dourado'
+                    ? 'border-border bg-card hover:border-primary'
                     : 'border-border bg-muted text-muted-foreground opacity-60'
               }`}
             >

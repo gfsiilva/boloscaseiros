@@ -321,7 +321,7 @@ export default function Revisao() {
         {precosMudaram && (
           <p
             role="status"
-            className="rounded-xl border border-caramelo/40 bg-white p-4 text-sm text-marrom"
+            className="rounded-xl border border-primary/40 bg-white p-4 text-sm text-marrom"
           >
             O valor de alguns bolos mudou desde que você os adicionou. Mostramos o valor atual.
           </p>
@@ -351,12 +351,12 @@ export default function Revisao() {
 
         <section
           aria-labelledby="titulo-itens"
-          className="rounded-2xl border border-bege bg-white p-5"
+          className="rounded-2xl border border-border bg-white p-5"
         >
           <h2 id="titulo-itens" className="text-xl">
             Seus bolos
           </h2>
-          <ul className="mt-2 divide-y divide-bege">
+          <ul className="mt-2 divide-y divide-border">
             {itens.map((item) => (
               <li key={item.id} className="flex items-start justify-between gap-3 py-3">
                 <div className="min-w-0">
@@ -390,7 +390,7 @@ export default function Revisao() {
 
         <section
           aria-labelledby="titulo-retirada"
-          className="rounded-2xl border border-bege bg-white p-5"
+          className="rounded-2xl border border-border bg-white p-5"
         >
           <div className="flex items-center justify-between gap-3">
             <h2 id="titulo-retirada" className="text-xl">
@@ -398,7 +398,7 @@ export default function Revisao() {
             </h2>
             <Link
               to="/agendamento"
-              className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-caramelo-escuro"
+              className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-primary"
             >
               Alterar
             </Link>
@@ -411,7 +411,7 @@ export default function Revisao() {
 
         <section
           aria-labelledby="titulo-cliente"
-          className="rounded-2xl border border-bege bg-white p-5"
+          className="rounded-2xl border border-border bg-white p-5"
         >
           <div className="flex items-center justify-between gap-3">
             <h2 id="titulo-cliente" className="text-xl">
@@ -419,7 +419,7 @@ export default function Revisao() {
             </h2>
             <Link
               to="/dados"
-              className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-caramelo-escuro"
+              className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-primary"
             >
               Alterar
             </Link>
@@ -429,7 +429,7 @@ export default function Revisao() {
         </section>
       </div>
 
-      <aside className="space-y-5 rounded-2xl border border-bege bg-pessego p-5 lg:sticky lg:top-6">
+      <aside className="space-y-5 rounded-2xl border border-border bg-muted p-5 lg:sticky lg:top-6">
         <dl className="space-y-1 text-marrom">
           <div className="flex justify-between">
             <dt>Total</dt>
@@ -445,7 +445,7 @@ export default function Revisao() {
           </div>
         </dl>
 
-        <div className="border-t border-bege pt-4">
+        <div className="border-t border-border pt-4">
           <h2 className="text-base font-semibold text-marrom">Condições de encomenda</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-marrom-suave">
             {CONDICOES.map((texto) => (
@@ -463,7 +463,7 @@ export default function Revisao() {
                 setAceitou(e.target.checked)
                 setErroTermos(false)
               }}
-              className="mt-0.5 size-6 shrink-0 accent-caramelo-escuro"
+              className="mt-0.5 size-6 shrink-0 accent-primary"
             />
             <span>Li e concordo com as condições de encomenda</span>
           </label>

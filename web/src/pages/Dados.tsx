@@ -18,7 +18,7 @@ function formatarData(iso: string): string {
 }
 
 const campo =
-  'mt-1 block min-h-12 w-full rounded-xl border border-bege bg-white px-4 text-base text-marrom placeholder:text-marrom-suave/60 focus:border-caramelo focus:outline-none focus:ring-2 focus:ring-caramelo/30'
+  'mt-1 block min-h-12 w-full rounded-xl border border-border bg-white px-4 text-base text-marrom placeholder:text-marrom-suave/60 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30'
 
 export default function Dados() {
   const navigate = useNavigate()
@@ -107,10 +107,10 @@ export default function Dados() {
         </div>
       </div>
 
-      <aside className="rounded-2xl border border-bege bg-pessego p-5 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:sticky lg:top-6 lg:self-start">
+      <aside className="rounded-2xl border border-border bg-muted p-5 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:sticky lg:top-6 lg:self-start">
         <h2 className="text-xl">Resumo do pedido</h2>
 
-        <ul className="mt-4 divide-y divide-bege">
+        <ul className="mt-4 divide-y divide-border">
           {itens.map((item) => (
             <li key={item.id} className="flex items-start justify-between gap-3 py-3">
               <div className="min-w-0">
@@ -137,7 +137,7 @@ export default function Dados() {
           Retirada: {formatarData(retirada.data)} às {retirada.hora}
         </p>
 
-        <dl className="mt-4 space-y-1 border-t border-bege pt-4 text-marrom">
+        <dl className="mt-4 space-y-1 border-t border-border pt-4 text-marrom">
           <div className="flex justify-between">
             <dt>Total</dt>
             <dd className="font-semibold">{formatarReais(total)}</dd>
@@ -162,7 +162,7 @@ export default function Dados() {
         </Link>
         <button
           type="submit"
-          className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-caramelo-escuro px-8 font-semibold text-white hover:opacity-90 sm:w-auto"
+          className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-primary px-8 font-semibold text-white hover:opacity-90 sm:w-auto"
         >
           Continuar
         </button>

@@ -29,7 +29,7 @@ function ordenar(cartoes: CartaoDoCardapio[], ordem: Ordem): CartaoDoCardapio[] 
 }
 
 const campo =
-  'block min-h-12 w-full rounded-xl border border-bege bg-white text-base text-marrom placeholder:text-marrom-suave/60 focus:border-caramelo focus:outline-none focus:ring-2 focus:ring-caramelo/30'
+  'block min-h-12 w-full rounded-xl border border-border bg-white text-base text-marrom placeholder:text-marrom-suave/60 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30'
 
 export default function Cardapio() {
   const [categorias, setCategorias] = useState<Categoria[] | null>(null)
@@ -164,12 +164,12 @@ export default function Cardapio() {
             aria-haspopup="menu"
             aria-expanded={menuAberto}
             onClick={() => setMenuAberto((aberto) => !aberto)}
-            className="relative flex size-12 items-center justify-center rounded-xl border border-bege bg-white text-marrom hover:border-dourado focus:border-caramelo focus:outline-none focus:ring-2 focus:ring-caramelo/30"
+            className="relative flex size-12 items-center justify-center rounded-xl border border-border bg-white text-marrom hover:border-primary focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
           >
             <SlidersHorizontal className="size-5" aria-hidden="true" />
             {ordem !== 'menor-preco' && (
               <span
-                className="absolute right-2 top-2 size-2.5 rounded-full bg-caramelo-escuro"
+                className="absolute right-2 top-2 size-2.5 rounded-full bg-primary"
                 aria-hidden="true"
               />
             )}
@@ -179,7 +179,7 @@ export default function Cardapio() {
             <div
               role="menu"
               aria-label="Ordenar por"
-              className="absolute right-0 top-full z-30 mt-2 w-56 rounded-xl border border-bege bg-white p-1 shadow-lg"
+              className="absolute right-0 top-full z-30 mt-2 w-56 rounded-xl border border-border bg-white p-1 shadow-lg"
             >
               <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-marrom-suave">
                 Ordenar por
@@ -194,8 +194,8 @@ export default function Cardapio() {
                     setOrdem(o.valor)
                     setMenuAberto(false)
                   }}
-                  className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 text-left text-sm hover:bg-pessego ${
-                    ordem === o.valor ? 'font-semibold text-caramelo-escuro' : 'text-marrom'
+                  className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 text-left text-sm hover:bg-muted ${
+                    ordem === o.valor ? 'font-semibold text-primary' : 'text-marrom'
                   }`}
                 >
                   {o.texto}
@@ -230,7 +230,7 @@ export default function Cardapio() {
       </div>
 
       {cartoes.length === 0 ? (
-        <div className="mt-8 rounded-2xl border border-bege bg-white p-6 text-center">
+        <div className="mt-8 rounded-2xl border border-border bg-white p-6 text-center">
           <p className="font-semibold text-marrom">Nenhum bolo encontrado.</p>
           <p className="mt-1 text-sm text-marrom-suave">
             Tente outra palavra ou escolha outra categoria.
@@ -239,7 +239,7 @@ export default function Cardapio() {
             <button
               type="button"
               onClick={() => setBusca('')}
-              className="mt-3 inline-flex min-h-11 items-center font-semibold text-caramelo-escuro underline underline-offset-2"
+              className="mt-3 inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-2"
             >
               Limpar busca
             </button>
