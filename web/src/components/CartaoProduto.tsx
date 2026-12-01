@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react'
 import { Link } from 'react-router'
 import { formatarReais } from '@/lib/dinheiro'
 import { urlDaImagem } from '@/lib/imagens'
@@ -10,15 +11,15 @@ export default function CartaoProduto({ cartao }: { cartao: CartaoDoCardapio }) 
   return (
     <Link
       to={`/produto/${cartao.idDoLink}`}
-      className="flex overflow-hidden rounded-2xl bg-secondary transition hover:shadow-md sm:flex-col"
+      className="group flex overflow-hidden rounded-3xl border border-rosa-borda bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:flex-col"
     >
-      <div className="relative flex min-h-28 w-28 shrink-0 items-center justify-center overflow-hidden bg-muted text-center text-xs text-muted-foreground sm:aspect-[4/3] sm:min-h-0 sm:w-full sm:text-sm">
+      <div className="relative flex min-h-28 w-28 shrink-0 items-center justify-center overflow-hidden bg-rosa-claro text-center text-xs text-muted-foreground sm:aspect-[4/3] sm:min-h-0 sm:w-full sm:text-sm">
         {urlFoto ? (
           <img
             src={urlFoto}
             alt={cartao.nome}
             loading="lazy"
-            className="absolute inset-0 size-full object-cover"
+            className="absolute inset-0 size-full object-cover transition duration-300 group-hover:scale-105"
           />
         ) : (
           'Foto em breve'
@@ -33,7 +34,7 @@ export default function CartaoProduto({ cartao }: { cartao: CartaoDoCardapio }) 
             </span>
           )}
           {cartao.encomenda && (
-            <span className="rounded-full bg-card px-2.5 py-0.5 text-xs text-muted-foreground">
+            <span className="rounded-full bg-rosa-claro px-2.5 py-0.5 text-xs font-medium text-primary">
               Sob encomenda
             </span>
           )}
@@ -53,10 +54,18 @@ export default function CartaoProduto({ cartao }: { cartao: CartaoDoCardapio }) 
           </p>
         )}
 
-        <p className="mt-auto pt-2 text-base font-semibold text-primary sm:text-lg">
-          {variosTamanhos ? 'a partir de ' : ''}
-          {formatarReais(cartao.precoAPartirDe)}
-        </p>
+        <div className="mt-auto flex items-end justify-between gap-2 pt-2">
+          <p className="text-base font-semibold text-primary sm:text-lg">
+            {variosTamanhos ? 'a partir de ' : ''}
+            {formatarReais(cartao.precoAPartirDe)}
+          </p>
+          <span
+            aria-hidden="true"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition group-hover:scale-110"
+          >
+            <Plus className="size-5" />
+          </span>
+        </div>
       </div>
     </Link>
   )

@@ -16,6 +16,9 @@
   --color-marrom-suave: #7a5f52;
   --color-rose: #d4857f;
   --color-dourado: #c98b6b;
+  --color-rosa-claro: #fdeeee;
+  --color-rosa-borda: #f3d9d7;
+  --color-rosa-forte: #bf5068;
 
   /* Funcao (status), nao identidade */
   --color-sucesso: #788668;
@@ -70,24 +73,24 @@
 
 /* Cada nome do shadcn aponta para uma cor da Juliete */
 :root {
-  --background: var(--color-creme);
+  --background: var(--color-branco);
   --foreground: var(--color-marrom);
   --card: var(--color-branco);
   --card-foreground: var(--color-marrom);
   --popover: var(--color-branco);
   --popover-foreground: var(--color-marrom);
-  --primary: var(--color-caramelo-escuro);
+  --primary: var(--color-rosa-forte);
   --primary-foreground: var(--color-branco);
-  --secondary: var(--color-bege);
+  --secondary: var(--color-rosa-claro);
   --secondary-foreground: var(--color-marrom);
-  --muted: var(--color-pessego);
+  --muted: var(--color-rosa-claro);
   --muted-foreground: var(--color-marrom-suave);
-  --accent: var(--color-bege);
+  --accent: var(--color-rosa-borda);
   --accent-foreground: var(--color-marrom);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: var(--color-bege);
-  --input: var(--color-bege);
-  --ring: var(--color-caramelo);
+  --border: var(--color-rosa-borda);
+  --input: var(--color-rosa-borda);
+  --ring: var(--color-rosa-forte);
   --chart-1: var(--color-caramelo);
   --chart-2: var(--color-rose);
   --chart-3: var(--color-dourado);

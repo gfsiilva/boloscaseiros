@@ -5,13 +5,13 @@ import { useCarrinho } from '@/lib/useCarrinho'
 
 const classeDoLink = ({ isActive }: { isActive: boolean }) =>
   isActive
-    ? 'font-semibold text-caramelo-escuro'
+    ? 'font-semibold text-primary'
     : 'text-marrom-suave hover:text-marrom'
 
 // Cada aba da barra inferior: icone em cima, texto embaixo, ocupa 1/3 da largura
 const classeDaAba = ({ isActive }: { isActive: boolean }) =>
   `flex flex-1 flex-col items-center justify-center gap-0.5 text-xs ${
-    isActive ? 'font-semibold text-caramelo-escuro' : 'text-marrom-suave'
+    isActive ? 'font-semibold text-primary' : 'text-marrom-suave'
   }`
 
 export default function SiteLayout() {
@@ -23,7 +23,10 @@ export default function SiteLayout() {
   return (
     // pb: no celular deixa um espaco do tamanho da barra fixa para ela nao cobrir o fim da pagina
     <div className="flex min-h-screen flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
-      <header className="border-b border-bege bg-creme">
+      <div className="bg-rose px-4 py-1.5 text-center text-xs text-white">
+        Retirada na SQN 211 · Sem entrega · Encomende com antecedência
+      </div>
+      <header className="border-b border-rosa-borda bg-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
           <Link to="/" className="leading-tight">
             <span className="block font-display text-2xl">Juliete</span>
@@ -63,14 +66,14 @@ export default function SiteLayout() {
         <Outlet />
       </main>
 
-      <footer className="bg-pessego py-6 text-center text-sm text-marrom-suave">
+      <footer className="bg-rosa-claro py-6 text-center text-sm text-marrom-suave">
         Bolos que transformam momentos em memórias
       </footer>
 
       {/* Barra fixa so no celular (some a partir de md) */}
       <nav
         aria-label="Navegação principal"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-bege bg-creme pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-rosa-borda bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <div className="mx-auto flex h-16 max-w-5xl">
           <NavLink to="/" end className={classeDaAba}>
