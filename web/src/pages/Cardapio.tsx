@@ -46,7 +46,12 @@ export default function Cardapio() {
 
     async function carregar() {
       const [resCategorias, resProdutos] = await Promise.all([
-        supabase.from('categories').select('id, name').eq('active', true).order('name'),
+        supabase
+          .from('categories')
+          .select('id, name, sort_order, description')
+          .eq('active', true)
+          .order('sort_order')
+          .order('name'),
         supabase
           .from('products')
           .select(CAMPOS_PRODUTO)
@@ -107,6 +112,18 @@ export default function Cardapio() {
     (c) => termo === '' || simplificar(`${c.nome} ${c.descricao ?? ''}`).includes(termo),
   )
   const cartoes = ordenar(encontrados, ordem)
+
+  // "Todos" sem busca: uma secao por categoria, na ordem do banco
+  const emSecoes = ativa === 'todas' && termo === ''
+  const secoes = categorias
+    .map((c) => ({
+      categoria: c,
+      cartoes: ordenar(
+        montarCartoes(produtos.filter((p) => p.category_id === c.id)),
+        ordem,
+      ),
+    }))
+    .filter((s) => s.cartoes.length > 0)
 
   const classePilula = (selecionada: boolean) =>
     `shrink-0 rounded-full px-4 py-2.5 text-sm transition ${
@@ -227,6 +244,22 @@ export default function Cardapio() {
               Limpar busca
             </button>
           )}
+        </div>
+      ) : emSecoes ? (
+        <div className="mt-6 space-y-10">
+          {secoes.map(({ categoria, cartoes: lista }) => (
+            <section key={categoria.id}>
+              <h2 className="text-2xl">{categoria.name}</h2>
+              {categoria.description && (
+                <p className="mt-1 text-sm text-muted-foreground">{categoria.description}</p>
+              )}
+              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+                {lista.map((cartao) => (
+                  <CartaoProduto key={cartao.chave} cartao={cartao} />
+                ))}
+              </div>
+            </section>
+          ))}
         </div>
       ) : (
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">

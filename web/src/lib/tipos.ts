@@ -1,6 +1,8 @@
 export type Categoria = {
   id: string
   name: string
+  sort_order: number
+  description: string | null
 }
 
 export type Produto = {
