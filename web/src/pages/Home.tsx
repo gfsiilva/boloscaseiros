@@ -29,6 +29,10 @@ const SELOS: { Icone: LucideIcon; titulo: string; texto: string }[] = [
 
 const QTD_DESTAQUES = 3
 
+// TEMPORARIO: nome da foto do topo (arquivo no bucket product-images).
+// Depois vai para o banco (business_settings), para a dona trocar pelo painel.
+const IMAGEM_HERO = 'home-hero.png'
+
 export default function Home() {
   const [destaques, setDestaques] = useState<CartaoDoCardapio[] | null>(null)
 
@@ -61,7 +65,7 @@ export default function Home() {
     }
   }, [])
 
-  const fotoHero = urlDaImagem(destaques?.find((c) => c.imagePath)?.imagePath)
+  const fotoHero = urlDaImagem(IMAGEM_HERO)
 
   const linkWhatsapp = `https://wa.me/${NUMERO_WHATSAPP}?text=${encodeURIComponent(
     `Olá! Vim pelo site da ${NOME_LOJA} e gostaria de fazer uma encomenda.`,
@@ -69,27 +73,40 @@ export default function Home() {
 
   return (
     <div className="space-y-12">
-      <section className="relative overflow-hidden rounded-[2rem] bg-linear-to-br from-rosa-claro via-white to-rosa-claro p-6 sm:p-10">
+      <section className="relative overflow-hidden rounded-[2rem] bg-[#fde3db] p-3 sm:p-10">
+        {/* detalhes decorativos (nao ocupam espaco, ficam cortados dentro do bloco) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-10 -top-10 size-44 rounded-full bg-rose/15"
+          className="pointer-events-none absolute -left-20 -top-20 size-64 rounded-full bg-white/50"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-14 -left-12 size-48 rounded-full bg-rose/10"
+          className="pointer-events-none absolute -bottom-24 -left-10 size-56 rounded-full bg-[#fbcfc3]/50"
+        />
+        <Heart
+          aria-hidden="true"
+          className="pointer-events-none absolute left-[46%] top-8 hidden size-5 fill-rose/50 text-rose/50 lg:block"
+        />
+        <Sparkles
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-10 left-[44%] hidden size-6 text-rose/60 lg:block"
+        />
+        <Heart
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-6 left-6 size-4 fill-rose/40 text-rose/40"
         />
 
-        <div className="relative grid gap-8 lg:grid-cols-2 lg:items-center lg:gap-10">
-          <div>
+        <div className="relative grid gap-5 lg:grid-cols-2 lg:items-center lg:gap-12">
+          <div className="px-2 pb-2 sm:px-0 sm:pb-0">
             <p className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold tracking-widest text-primary shadow-sm">
               <Sparkles className="size-3.5" aria-hidden="true" />
               BOLOS CASEIROS
             </p>
-            <h1 className="mt-3 text-4xl leading-tight lg:text-5xl">
+            <h1 className="mt-3 text-3xl leading-tight sm:text-4xl lg:text-5xl">
               Bolos que transformam momentos em{' '}
               <span className="text-primary">memórias</span>
             </h1>
-            <p className="mt-3 text-marrom-suave">
+            <p className="mt-3 max-w-md text-marrom">
               Feitos em casa, com carinho. Escolha o seu bolo, o dia da retirada e finalize pelo
               WhatsApp.
             </p>
@@ -97,7 +114,7 @@ export default function Home() {
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">
               <Link
                 to="/cardapio"
-                className="inline-flex min-h-12 items-center justify-center rounded-full bg-primary px-8 font-semibold text-primary-foreground shadow-md shadow-rose/30 transition hover:-translate-y-0.5 hover:opacity-95"
+                className="inline-flex min-h-12 items-center justify-center rounded-full bg-primary px-8 font-semibold text-primary-foreground shadow-lg shadow-primary/30 transition hover:-translate-y-0.5 hover:opacity-95"
               >
                 Ver cardápio
               </Link>
@@ -106,7 +123,7 @@ export default function Home() {
                   href={linkWhatsapp}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-sucesso px-8 font-semibold text-white shadow-md transition hover:-translate-y-0.5 hover:opacity-95"
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-sucesso px-8 font-semibold text-white shadow-lg shadow-sucesso/30 transition hover:-translate-y-0.5 hover:opacity-95"
                 >
                   <MessageCircle className="size-5" aria-hidden="true" />
                   Fale no WhatsApp
@@ -115,22 +132,32 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="relative aspect-[4/3] overflow-hidden rounded-[2rem] border-4 border-white bg-rosa-claro shadow-lg">
-            {fotoHero ? (
-              <img
-                src={fotoHero}
-                alt="Bolo caseiro da Juliete"
-                className="absolute inset-0 size-full object-cover"
-              />
-            ) : (
-              <span className="flex size-full items-center justify-center text-marrom-suave">
-                Foto em breve
+          <div className="relative order-first lg:order-none">
+            <div className="relative aspect-[3/2] overflow-hidden rounded-[2.25rem] border-4 border-white bg-rosa-claro shadow-xl shadow-primary/25">
+              {fotoHero ? (
+                <img
+                  src={fotoHero}
+                  alt="Bolo caseiro da Juliete"
+                  className="absolute inset-0 size-full object-cover"
+                />
+              ) : (
+                <span className="flex size-full items-center justify-center text-marrom-suave">
+                  Foto em breve
+                </span>
+              )}
+              <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-xs font-semibold text-primary shadow">
+                <Heart className="size-3.5 fill-current" aria-hidden="true" />
+                Feito com carinho
               </span>
-            )}
-            <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-xs font-semibold text-primary shadow">
-              <Heart className="size-3.5 fill-current" aria-hidden="true" />
-              Feito com carinho
-            </span>
+            </div>
+
+            <div
+              aria-hidden="true"
+              className="absolute right-2 top-2 flex size-16 flex-col items-center justify-center rounded-full bg-primary text-center text-[0.6rem] font-bold leading-tight text-primary-foreground shadow-lg ring-4 ring-white sm:-right-3 sm:-top-3 sm:size-20 sm:text-xs"
+            >
+              100%
+              <span className="font-medium">caseiro</span>
+            </div>
           </div>
         </div>
       </section>
