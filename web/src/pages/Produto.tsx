@@ -16,6 +16,8 @@ type ProdutoDetalhe = {
   is_ready_made: boolean
   max_per_order: number
   preparation_lead_time_hours: number
+  lead_days: number | null
+  daily_cutoff_time: string | null
   image_path: string | null
 }
 
@@ -40,12 +42,23 @@ type Cracha = {
   addon_id: string
 }
 
+type RegrasDeRetirada = {
+  morning_end_time: string
+  eve_cutoff_time: string
+}
+
 const CAMPOS =
-  'id, name, description, price_cents, size_label, product_group, is_ready_made, max_per_order, preparation_lead_time_hours, image_path'
+  'id, name, description, price_cents, size_label, product_group, is_ready_made, max_per_order, preparation_lead_time_hours, lead_days, daily_cutoff_time, image_path'
 
 // Uma linha de lista: sem caixa, so uma linha fina embaixo. Altura de toque mantida (44 px).
 const LINHA =
   'flex min-h-11 w-full items-center gap-3 border-b border-border py-2 text-left text-sm transition hover:bg-muted/40'
+
+// "14:00:00" ou "13:00" viram "14h" / "13h" (ou "14h30")
+function horaCurta(texto: string): string {
+  const [h, m] = texto.split(':')
+  return m && m !== '00' ? `${Number(h)}h${m}` : `${Number(h)}h`
+}
 
 function textoDoPrazo(horas: number): string {
   if (horas % 24 === 0) {
@@ -73,6 +86,7 @@ export default function Produto() {
   const [adicionaisAbertos, setAdicionaisAbertos] = useState(false)
   const [quantidade, setQuantidade] = useState(1)
   const [observacoes, setObservacoes] = useState('')
+  const [regras, setRegras] = useState<RegrasDeRetirada | null>(null)
 
   useEffect(() => {
     let cancelado = false
@@ -158,7 +172,19 @@ export default function Produto() {
       setEscolhidos([])
     }
 
+    // Regras de horario sao um EXTRA: se falhar, o texto da manha so nao aparece
+    async function carregarRegras() {
+      const { data, error: erroRegras } = await supabase.rpc('store_pickup_rules')
+      if (cancelado) return
+      if (erroRegras) {
+        console.error('Nao foi possivel carregar as regras de retirada:', erroRegras)
+        return
+      }
+      setRegras(data as RegrasDeRetirada)
+    }
+
     carregar()
+    carregarRegras()
 
     return () => {
       cancelado = true
@@ -467,9 +493,31 @@ export default function Produto() {
           </div>
 
           {!produto.is_ready_made && (
-            <p className="mt-4 rounded-xl bg-muted p-3 text-sm text-muted-foreground">
-              Este produto é feito sob encomenda. Prazo mínimo:{' '}
-              {textoDoPrazo(produto.preparation_lead_time_hours)}.
+            <p className="mt-4 space-y-1 rounded-xl bg-muted p-3 text-sm text-muted-foreground">
+              <span className="block">Este produto é feito sob encomenda.</span>
+              {produto.lead_days !== null ? (
+                <span className="block">
+                  Peça com {textoDoPrazo(produto.preparation_lead_time_hours)} de antecedência.
+                  {produto.daily_cutoff_time
+                    ? `  Pedidos feitos até as ${horaCurta(produto.daily_cutoff_time)} liberam a retirada a partir do dia seguinte.`
+                    : ''}
+                </span>
+              ) : (
+                <>
+                  <span className="block">
+                    Prazo mínimo: {textoDoPrazo(produto.preparation_lead_time_hours)}.
+                    {produto.daily_cutoff_time
+                      ? `  Pedidos feitos até as ${horaCurta(produto.daily_cutoff_time)} podem sair no mesmo dia.`
+                      : ''}
+                  </span>
+                  {regras ? (
+                    <span className="block">
+                      Retirada pela manhã (antes das {horaCurta(regras.morning_end_time)}): peça até as{' '}
+                      {horaCurta(regras.eve_cutoff_time)} do dia anterior.
+                    </span>
+                  ) : null}
+                </>
+              )}
             </p>
           )}
 
