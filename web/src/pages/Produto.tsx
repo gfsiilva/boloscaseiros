@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase'
 import { formatarReais } from '@/lib/dinheiro'
 import { urlDaImagem } from '@/lib/imagens'
 import { useCarrinho } from '@/lib/useCarrinho'
+import { textoDoSelo } from '@/lib/selo'
 
 type ProdutoDetalhe = {
   id: string
@@ -308,6 +309,11 @@ export default function Produto() {
             ) : (
               <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs text-muted-foreground">
                 Sob encomenda
+              </span>
+            )}
+            {textoDoSelo(produto.preparation_lead_time_hours, produto.lead_days) && (
+              <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-marrom">
+                {textoDoSelo(produto.preparation_lead_time_hours, produto.lead_days)}
               </span>
             )}
           </div>

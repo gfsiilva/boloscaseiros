@@ -1,8 +1,9 @@
 import type { CartaoDoCardapio, Produto } from '@/lib/tipos'
+import { textoDoSelo } from '@/lib/selo'
 
 // Campos que o cardapio e a Home leem de products
 export const CAMPOS_PRODUTO =
-  'id, category_id, name, description, price_cents, size_label, product_group, production_type, is_ready_made, image_path'
+  'id, category_id, name, description, price_cents, size_label, product_group, production_type, is_ready_made, preparation_lead_time_hours, lead_days, image_path'
 
 // Junta os tamanhos do mesmo product_group num card so ("a partir de" = menor preco)
 export function montarCartoes(produtos: Produto[]): CartaoDoCardapio[] {
@@ -25,6 +26,7 @@ export function montarCartoes(produtos: Produto[]): CartaoDoCardapio[] {
         encomenda: !p.is_ready_made,
         prontaEntrega: p.is_ready_made,
         imagePath: p.image_path,
+        selo: textoDoSelo(p.preparation_lead_time_hours, p.lead_days),
       })
     }
   }
@@ -32,6 +34,10 @@ export function montarCartoes(produtos: Produto[]): CartaoDoCardapio[] {
   for (const [grupo, lista] of porGrupo) {
     const ordenados = [...lista].sort((a, b) => a.price_cents - b.price_cents)
     const menor = ordenados[0]
+    // o selo mostra o PIOR prazo do grupo, para nao prometer mais do que a loja cumpre
+    const pior = ordenados.reduce((a, b) =>
+      b.preparation_lead_time_hours > a.preparation_lead_time_hours ? b : a,
+    )
     cartoes.push({
       chave: grupo,
       nome: menor.name.replace(menor.size_label ?? '', '').trim() || menor.name,
@@ -42,6 +48,7 @@ export function montarCartoes(produtos: Produto[]): CartaoDoCardapio[] {
       encomenda: ordenados.some((p) => !p.is_ready_made),
       prontaEntrega: ordenados.every((p) => p.is_ready_made),
       imagePath: menor.image_path,
+      selo: textoDoSelo(pior.preparation_lead_time_hours, pior.lead_days),
     })
   }
 

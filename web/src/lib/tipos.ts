@@ -15,6 +15,8 @@ export type Produto = {
   product_group: string | null
   production_type: 'simple' | 'special'
   is_ready_made: boolean
+  preparation_lead_time_hours: number
+  lead_days: number | null
   image_path: string | null
 }
 
@@ -28,4 +30,5 @@ export type CartaoDoCardapio = {
   encomenda: boolean
   prontaEntrega: boolean
   imagePath: string | null
+  selo: string | null
 }

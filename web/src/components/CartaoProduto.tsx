@@ -38,6 +38,11 @@ export default function CartaoProduto({ cartao }: { cartao: CartaoDoCardapio }) 
               Sob encomenda
             </span>
           )}
+          {cartao.selo && (
+            <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-marrom">
+              {cartao.selo}
+            </span>
+          )}
         </div>
 
         <h2 className="mt-2 text-lg sm:text-base lg:text-lg">{cartao.nome}</h2>
