@@ -35,6 +35,10 @@ function textoDoMotivo(codigo: string | null): string {
       return 'Sem vagas'
     case 'sem_estoque':
       return 'Esgotado'
+    case 'horario_cheio':
+      return 'Horário cheio'
+    case 'manha_encerrada':
+      return 'Encerrado'
     default:
       return 'Indisponível'
   }
@@ -146,7 +150,7 @@ export default function Agendamento() {
       <p className="mt-1 text-muted-foreground">Escolha o dia e o horário da retirada.</p>
 
       <h2 className="mt-6 text-sm font-semibold">Dia</h2>
-      <div className="mt-2 flex gap-2 overflow-x-auto pb-2" role="group" aria-label="Dia">
+      <div className="mt-2 flex gap-2 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Dia">
         {dias.map((d) => {
           const { semana, diaMes } = partesDaData(d.date)
           const temVaga = d.slots.some((s) => s.ok)
