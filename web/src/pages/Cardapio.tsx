@@ -253,7 +253,7 @@ export default function Cardapio() {
               {categoria.description && (
                 <p className="mt-1 text-sm text-muted-foreground">{categoria.description}</p>
               )}
-              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
                 {lista.map((cartao) => (
                   <CartaoProduto key={cartao.chave} cartao={cartao} />
                 ))}
@@ -262,7 +262,7 @@ export default function Cardapio() {
           ))}
         </div>
       ) : (
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
           {cartoes.map((cartao) => (
             <CartaoProduto key={cartao.chave} cartao={cartao} />
           ))}

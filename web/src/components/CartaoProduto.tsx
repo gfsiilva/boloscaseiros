@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react'
+import { Cake, Plus } from 'lucide-react'
 import { Link } from 'react-router'
 import { formatarReais } from '@/lib/dinheiro'
 import { urlDaImagem } from '@/lib/imagens'
@@ -22,7 +22,7 @@ export default function CartaoProduto({ cartao }: { cartao: CartaoDoCardapio }) 
             className="absolute inset-0 size-full object-cover transition duration-300 group-hover:scale-105"
           />
         ) : (
-          'Foto em breve'
+          <Cake className="size-8 text-rose/60 sm:size-10" aria-hidden="true" />
         )}
       </div>
 
@@ -40,7 +40,7 @@ export default function CartaoProduto({ cartao }: { cartao: CartaoDoCardapio }) 
           )}
         </div>
 
-        <h2 className="mt-2 text-lg sm:text-xl">{cartao.nome}</h2>
+        <h2 className="mt-2 text-lg sm:text-base lg:text-lg">{cartao.nome}</h2>
 
         {cartao.descricao && (
           <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
