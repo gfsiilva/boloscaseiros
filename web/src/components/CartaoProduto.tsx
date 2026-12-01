@@ -61,8 +61,9 @@ export default function CartaoProduto({ cartao }: { cartao: CartaoDoCardapio }) 
 
         <div className="mt-auto flex items-end justify-between gap-2 pt-2">
           <p className="text-base font-semibold text-primary sm:text-lg">
-            {variosTamanhos ? 'a partir de ' : ''}
-            {formatarReais(cartao.precoAPartirDe)}
+            {cartao.valorACombinar
+              ? 'Valor a combinar'
+              : `${variosTamanhos ? 'a partir de ' : ''}${formatarReais(cartao.precoAPartirDe)}`}
           </p>
           <span
             aria-hidden="true"

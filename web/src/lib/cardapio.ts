@@ -3,9 +3,10 @@ import { textoDoSelo } from '@/lib/selo'
 
 // Campos que o cardapio e a Home leem de products
 export const CAMPOS_PRODUTO =
-  'id, category_id, name, description, price_cents, size_label, product_group, production_type, is_ready_made, preparation_lead_time_hours, lead_days, image_path'
+  'id, category_id, name, description, price_cents, price_on_request, size_label, product_group, production_type, is_ready_made, preparation_lead_time_hours, lead_days, image_path'
 
 // Junta os tamanhos do mesmo product_group num card so ("a partir de" = menor preco)
+// Cards com valor a combinar (sem preco) vao para o fim da lista.
 export function montarCartoes(produtos: Produto[]): CartaoDoCardapio[] {
   const cartoes: CartaoDoCardapio[] = []
   const porGrupo = new Map<string, Produto[]>()
@@ -21,6 +22,7 @@ export function montarCartoes(produtos: Produto[]): CartaoDoCardapio[] {
         nome: p.name,
         descricao: p.description,
         precoAPartirDe: p.price_cents,
+        valorACombinar: p.price_on_request,
         idDoLink: p.id,
         tamanhos: p.size_label ? [p.size_label] : [],
         encomenda: !p.is_ready_made,
@@ -43,6 +45,7 @@ export function montarCartoes(produtos: Produto[]): CartaoDoCardapio[] {
       nome: menor.name.replace(menor.size_label ?? '', '').trim() || menor.name,
       descricao: menor.description,
       precoAPartirDe: menor.price_cents,
+      valorACombinar: ordenados.every((p) => p.price_on_request),
       idDoLink: menor.id,
       tamanhos: ordenados.map((p) => p.size_label).filter((t): t is string => !!t),
       encomenda: ordenados.some((p) => !p.is_ready_made),
@@ -52,5 +55,8 @@ export function montarCartoes(produtos: Produto[]): CartaoDoCardapio[] {
     })
   }
 
-  return cartoes.sort((a, b) => a.precoAPartirDe - b.precoAPartirDe)
+  return cartoes.sort((a, b) => {
+    if (a.valorACombinar !== b.valorACombinar) return a.valorACombinar ? 1 : -1
+    return a.precoAPartirDe - b.precoAPartirDe
+  })
 }

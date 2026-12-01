@@ -13,6 +13,8 @@ export type ItemCarrinho = {
   nomeSabor: string | null
   adicionais: Adicional[]
   precoUnitarioCentavos: number
+  // true = valor a combinar pelo WhatsApp (bolo personalizado): sem preco no site
+  precoSobConsulta: boolean
   quantidade: number
   maxPorPedido: number
   observacoes: string
@@ -83,10 +85,23 @@ export function entradaCentavos(total: number): number {
   return Math.ceil(total / 2)
 }
 
+// Algum item do carrinho tem valor a combinar (bolo personalizado)?
+export function temPrecoSobConsulta(itens: ItemCarrinho[]): boolean {
+  return itens.some((i) => i.precoSobConsulta)
+}
+
+// O personalizado so vai sozinho: verdadeiro se ele esta junto de outro produto
+export function personalizadoMisturado(itens: ItemCarrinho[]): boolean {
+  return temPrecoSobConsulta(itens) && itens.some((i) => !i.precoSobConsulta)
+}
+
 const CHAVE = 'juliete:carrinho:v1'
 
-// Como o item pode estar salvo: carrinhos antigos nao tinham "adicionais"
-type ItemSalvo = Omit<ItemCarrinho, 'adicionais'> & { adicionais?: Adicional[] }
+// Como o item pode estar salvo: carrinhos antigos nao tinham "adicionais" nem "precoSobConsulta"
+type ItemSalvo = Omit<ItemCarrinho, 'adicionais' | 'precoSobConsulta'> & {
+  adicionais?: Adicional[]
+  precoSobConsulta?: boolean
+}
 
 function adicionalValido(x: unknown): x is Adicional {
   if (typeof x !== 'object' || x === null) return false
@@ -110,6 +125,7 @@ function itemValido(x: unknown): x is ItemSalvo {
     typeof i.quantidade === 'number' &&
     typeof i.maxPorPedido === 'number' &&
     typeof i.observacoes === 'string' &&
+    (i.precoSobConsulta === undefined || typeof i.precoSobConsulta === 'boolean') &&
     (i.adicionais === undefined ||
       (Array.isArray(i.adicionais) && i.adicionais.every(adicionalValido)))
   )
@@ -121,7 +137,11 @@ export function lerSalvo(): ItemCarrinho[] {
     if (!bruto) return []
     const dados: unknown = JSON.parse(bruto)
     if (!Array.isArray(dados)) return []
-    return dados.filter(itemValido).map((i) => ({ ...i, adicionais: i.adicionais ?? [] }))
+    return dados.filter(itemValido).map((i) => ({
+      ...i,
+      adicionais: i.adicionais ?? [],
+      precoSobConsulta: i.precoSobConsulta ?? false,
+    }))
   } catch {
     return []
   }

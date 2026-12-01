@@ -24,8 +24,10 @@ export default function Confirmacao() {
         <h1 className="mt-4 text-3xl">Pedido enviado!</h1>
         <p className="mt-2 text-marrom-suave">
           Seu pedido foi registrado e o horário fica reservado até as{' '}
-          {formatarHora(pedido.holdExpiraEm)}. A loja vai confirmar a entrada de 50% pelo
-          WhatsApp.
+          {formatarHora(pedido.holdExpiraEm)}.{' '}
+          {pedido.valorACombinar
+            ? 'A loja vai combinar o tamanho e o valor com você pelo WhatsApp.'
+            : 'A loja vai confirmar a entrada de 50% pelo WhatsApp.'}
         </p>
       </div>
 
@@ -60,7 +62,9 @@ export default function Confirmacao() {
                 )}
               </div>
               <p className="shrink-0 text-marrom">
-                {formatarReais(item.precoUnitarioCentavos * item.quantidade)}
+                {pedido.valorACombinar
+                  ? 'A combinar'
+                  : formatarReais(item.precoUnitarioCentavos * item.quantidade)}
               </p>
             </li>
           ))}
@@ -73,20 +77,29 @@ export default function Confirmacao() {
           </p>
         </div>
 
-        <dl className="mt-4 space-y-1 border-t border-border pt-4 text-marrom">
-          <div className="flex justify-between">
-            <dt>Total</dt>
-            <dd className="font-semibold">{formatarReais(pedido.totalCentavos)}</dd>
+        {pedido.valorACombinar ? (
+          <div className="mt-4 border-t border-border pt-4 text-marrom">
+            <p className="font-semibold">Valor a combinar pelo WhatsApp</p>
+            <p className="mt-1 text-sm text-marrom-suave">
+              Não há total nem entrada agora. Tamanho e valor são combinados com a loja.
+            </p>
           </div>
-          <div className="flex justify-between">
-            <dt>Entrada (50%)</dt>
-            <dd className="font-semibold">{formatarReais(pedido.entradaCentavos)}</dd>
-          </div>
-          <div className="flex justify-between text-marrom-suave">
-            <dt>Saldo na retirada</dt>
-            <dd>{formatarReais(saldo)}</dd>
-          </div>
-        </dl>
+        ) : (
+          <dl className="mt-4 space-y-1 border-t border-border pt-4 text-marrom">
+            <div className="flex justify-between">
+              <dt>Total</dt>
+              <dd className="font-semibold">{formatarReais(pedido.totalCentavos)}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt>Entrada (50%)</dt>
+              <dd className="font-semibold">{formatarReais(pedido.entradaCentavos)}</dd>
+            </div>
+            <div className="flex justify-between text-marrom-suave">
+              <dt>Saldo na retirada</dt>
+              <dd>{formatarReais(saldo)}</dd>
+            </div>
+          </dl>
+        )}
       </div>
 
       <div className="space-y-3">

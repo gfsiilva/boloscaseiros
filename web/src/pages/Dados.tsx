@@ -1,7 +1,7 @@
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, Navigate, useNavigate } from 'react-router'
-import { entradaCentavos, totalCentavos } from '@/lib/carrinho'
+import { entradaCentavos, temPrecoSobConsulta, totalCentavos } from '@/lib/carrinho'
 import { esquemaCliente, type DadosCliente } from '@/lib/cliente'
 import { formatarReais } from '@/lib/dinheiro'
 import { useCarrinho } from '@/lib/useCarrinho'
@@ -37,6 +37,7 @@ export default function Dados() {
   if (itens.length === 0) return <Navigate to="/carrinho" replace />
   if (!retirada) return <Navigate to="/agendamento" replace />
 
+  const aCombinar = temPrecoSobConsulta(itens)
   const total = totalCentavos(itens)
   const entrada = entradaCentavos(total)
 
@@ -127,7 +128,9 @@ export default function Dados() {
                 )}
               </div>
               <p className="shrink-0 text-marrom">
-                {formatarReais(item.precoUnitarioCentavos * item.quantidade)}
+                {item.precoSobConsulta
+                  ? 'A combinar'
+                  : formatarReais(item.precoUnitarioCentavos * item.quantidade)}
               </p>
             </li>
           ))}
@@ -137,20 +140,26 @@ export default function Dados() {
           Retirada: {formatarData(retirada.data)} às {retirada.hora}
         </p>
 
-        <dl className="mt-4 space-y-1 border-t border-border pt-4 text-marrom">
-          <div className="flex justify-between">
-            <dt>Total</dt>
-            <dd className="font-semibold">{formatarReais(total)}</dd>
-          </div>
-          <div className="flex justify-between">
-            <dt>Entrada (50%)</dt>
-            <dd>{formatarReais(entrada)}</dd>
-          </div>
-          <div className="flex justify-between text-marrom-suave">
-            <dt>Saldo na retirada</dt>
-            <dd>{formatarReais(total - entrada)}</dd>
-          </div>
-        </dl>
+        {aCombinar ? (
+          <p className="mt-4 border-t border-border pt-4 font-semibold text-primary">
+            Valor a combinar pelo WhatsApp
+          </p>
+        ) : (
+          <dl className="mt-4 space-y-1 border-t border-border pt-4 text-marrom">
+            <div className="flex justify-between">
+              <dt>Total</dt>
+              <dd className="font-semibold">{formatarReais(total)}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt>Entrada (50%)</dt>
+              <dd>{formatarReais(entrada)}</dd>
+            </div>
+            <div className="flex justify-between text-marrom-suave">
+              <dt>Saldo na retirada</dt>
+              <dd>{formatarReais(total - entrada)}</dd>
+            </div>
+          </dl>
+        )}
       </aside>
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center lg:col-start-1 lg:row-start-3">

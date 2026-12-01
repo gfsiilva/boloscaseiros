@@ -24,6 +24,23 @@ export function montarMensagem(pedido: PedidoEnviado): string {
     return `- ${i.quantidade}x ${nomeDoItem(i)}${sabor}${extras}${obs}`
   })
 
+  if (pedido.valorACombinar) {
+    return [
+      `Olá! Fiz um pedido de bolo personalizado pelo site da ${NOME_LOJA}.`,
+      '',
+      `Pedido #${codigoCurto(pedido.orderId)}`,
+      `Nome: ${pedido.nome}`,
+      '',
+      'Itens:',
+      ...linhasItens,
+      '',
+      `Retirada: ${formatarDataCurta(pedido.data)} às ${pedido.hora}`,
+      'Valor: a combinar pelo WhatsApp',
+      '',
+      `Meu horário fica reservado até as ${formatarHora(pedido.holdExpiraEm)}. Pode me chamar para combinarmos o tamanho e o valor?`,
+    ].join('\n')
+  }
+
   return [
     `Olá! Fiz um pedido pelo site da ${NOME_LOJA}.`,
     '',
@@ -44,6 +61,12 @@ export function montarMensagem(pedido: PedidoEnviado): string {
 // Link para o cliente falar com a loja quando ja tem pedido aguardando confirmacao
 export function linkContatoPendente(nome: string): string {
   const texto = `Olá! Sou ${nome} e já tenho um pedido aguardando confirmação no site da ${NOME_LOJA}. Quero editar, acrescentar itens ou tirar uma dúvida.`
+  return `https://wa.me/${NUMERO_WHATSAPP}?text=${encodeURIComponent(texto)}`
+}
+
+// Duvidas sobre o bolo personalizado: abre a conversa SEM criar pedido (nao ocupa a agenda)
+export function linkDuvidasPersonalizado(): string {
+  const texto = `Olá! Vim pelo site da ${NOME_LOJA} e tenho dúvidas sobre o bolo personalizado.`
   return `https://wa.me/${NUMERO_WHATSAPP}?text=${encodeURIComponent(texto)}`
 }
 

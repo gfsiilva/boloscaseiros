@@ -12,6 +12,7 @@ type ProdutoDetalhe = {
   name: string
   description: string | null
   price_cents: number
+  price_on_request: boolean
   size_label: string | null
   product_group: string | null
   is_ready_made: boolean
@@ -49,7 +50,7 @@ type RegrasDeRetirada = {
 }
 
 const CAMPOS =
-  'id, name, description, price_cents, size_label, product_group, is_ready_made, max_per_order, preparation_lead_time_hours, lead_days, daily_cutoff_time, image_path'
+  'id, name, description, price_cents, price_on_request, size_label, product_group, is_ready_made, max_per_order, preparation_lead_time_hours, lead_days, daily_cutoff_time, image_path'
 
 // Uma linha de lista: sem caixa, so uma linha fina embaixo. Altura de toque mantida (44 px).
 const LINHA =
@@ -88,6 +89,7 @@ export default function Produto() {
   const [quantidade, setQuantidade] = useState(1)
   const [observacoes, setObservacoes] = useState('')
   const [regras, setRegras] = useState<RegrasDeRetirada | null>(null)
+  const [avisoObs, setAvisoObs] = useState(false)
 
   useEffect(() => {
     let cancelado = false
@@ -215,6 +217,7 @@ export default function Produto() {
   }
 
   const produto = produtos.find((p) => p.id === produtoId) ?? produtos[0]
+  const sobConsulta = produto.price_on_request
   const saboresDoProduto = sabores.filter((s) => s.product_id === produto.id)
   const sabor = saboresDoProduto.find((s) => s.id === saborId) ?? null
   const precoBase = sabor ? sabor.price_cents : produto.price_cents
@@ -227,7 +230,9 @@ export default function Produto() {
   const idsAceitos = new Set(
     crachas.filter((c) => c.product_id === produto.id).map((c) => c.addon_id),
   )
-  const adicionaisDoProduto = todosAdicionais.filter((a) => idsAceitos.has(a.id))
+  const adicionaisDoProduto = sobConsulta
+    ? []
+    : todosAdicionais.filter((a) => idsAceitos.has(a.id))
   const selecionados = adicionaisDoProduto.filter((a) => escolhidos.includes(a.id))
   const somaAdicionais = selecionados.reduce((soma, a) => soma + a.price_cents, 0)
   const precoUnitario = precoBase + somaAdicionais
@@ -261,6 +266,11 @@ export default function Produto() {
   }
 
   function adicionarAoCarrinho() {
+    if (sobConsulta && observacoes.trim() === '') {
+      setAvisoObs(true)
+      return
+    }
+    setAvisoObs(false)
     adicionar({
       produtoId: produto.id,
       saborId: sabor?.id ?? null,
@@ -272,8 +282,9 @@ export default function Produto() {
         nome: a.name,
         precoCentavos: a.price_cents,
       })),
-      precoUnitarioCentavos: precoUnitario,
-      quantidade,
+      precoUnitarioCentavos: sobConsulta ? 0 : precoUnitario,
+      precoSobConsulta: sobConsulta,
+      quantidade: sobConsulta ? 1 : quantidade,
       maxPorPedido: produto.max_per_order,
       observacoes: observacoes.trim(),
     })
@@ -482,19 +493,33 @@ export default function Produto() {
 
           <div className="mt-6">
             <label htmlFor="obs" className="text-sm font-semibold">
-              Observações (opcional)
+              {sobConsulta ? 'Conte como será o seu bolo' : 'Observações (opcional)'}
             </label>
             <textarea
               id="obs"
-              rows={3}
+              rows={sobConsulta ? 5 : 3}
               maxLength={300}
               value={observacoes}
-              onChange={(e) => setObservacoes(e.target.value)}
-              placeholder="Ex.: sem granulado, recado no bolo..."
+              onChange={(e) => {
+                setObservacoes(e.target.value)
+                if (e.target.value.trim() !== '') setAvisoObs(false)
+              }}
+              placeholder={
+                sobConsulta
+                  ? 'Tema, cores, recado no bolo...'
+                  : 'Ex.: sem granulado, recado no bolo...'
+              }
               className="mt-2 w-full rounded-xl border border-input bg-card p-3 text-sm outline-none focus:ring-2 focus:ring-ring"
             />
+            {avisoObs && (
+              <p role="alert" className="mt-1 text-sm text-red-700">
+                Descreva o bolo (tema, cores, recado) para continuar.
+              </p>
+            )}
             <p className="mt-1 text-xs text-muted-foreground">
-              Quer mudar algo? Siga com o pedido. Se o valor mudar, combinamos pelo WhatsApp.
+              {sobConsulta
+                ? 'Até 300 caracteres.'
+                : 'Quer mudar algo? Siga com o pedido. Se o valor mudar, combinamos pelo WhatsApp.'}
             </p>
           </div>
 
@@ -504,7 +529,7 @@ export default function Produto() {
               {produto.lead_days !== null ? (
                 <span className="block">
                   Peça com {textoDoPrazo(produto.preparation_lead_time_hours)} de antecedência.
-                  {produto.daily_cutoff_time
+                  {produto.daily_cutoff_time && !sobConsulta
                     ? `  Pedidos feitos até as ${horaCurta(produto.daily_cutoff_time)} liberam a retirada a partir do dia seguinte.`
                     : ''}
                 </span>
@@ -527,35 +552,44 @@ export default function Produto() {
             </p>
           )}
 
-          <div className="mt-6 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-1 rounded-full border border-border bg-card">
-              <button
-                type="button"
-                aria-label="Diminuir quantidade"
-                className="flex size-11 items-center justify-center disabled:opacity-40"
-                disabled={quantidade <= 1}
-                onClick={() => setQuantidade((q) => q - 1)}
-              >
-                <Minus className="size-4" />
-              </button>
-              <span className="w-8 text-center" aria-live="polite">
-                {quantidade}
-              </span>
-              <button
-                type="button"
-                aria-label="Aumentar quantidade"
-                className="flex size-11 items-center justify-center disabled:opacity-40"
-                disabled={quantidade >= produto.max_per_order}
-                onClick={() => setQuantidade((q) => q + 1)}
-              >
-                <Plus className="size-4" />
-              </button>
+          {sobConsulta ? (
+            <div className="mt-6">
+              <p className="text-2xl font-semibold text-primary">Valor a combinar</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Toda personalização, tamanho e valor são combinados pelo WhatsApp.
+              </p>
             </div>
+          ) : (
+            <div className="mt-6 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-1 rounded-full border border-border bg-card">
+                <button
+                  type="button"
+                  aria-label="Diminuir quantidade"
+                  className="flex size-11 items-center justify-center disabled:opacity-40"
+                  disabled={quantidade <= 1}
+                  onClick={() => setQuantidade((q) => q - 1)}
+                >
+                  <Minus className="size-4" />
+                </button>
+                <span className="w-8 text-center" aria-live="polite">
+                  {quantidade}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Aumentar quantidade"
+                  className="flex size-11 items-center justify-center disabled:opacity-40"
+                  disabled={quantidade >= produto.max_per_order}
+                  onClick={() => setQuantidade((q) => q + 1)}
+                >
+                  <Plus className="size-4" />
+                </button>
+              </div>
 
-            <p className="text-2xl font-semibold text-primary">
-              {formatarReais(precoUnitario * quantidade)}
-            </p>
-          </div>
+              <p className="text-2xl font-semibold text-primary">
+                {formatarReais(precoUnitario * quantidade)}
+              </p>
+            </div>
+          )}
 
           <button
             type="button"

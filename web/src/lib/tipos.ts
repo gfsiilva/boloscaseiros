@@ -11,6 +11,7 @@ export type Produto = {
   name: string
   description: string | null
   price_cents: number
+  price_on_request: boolean
   size_label: string | null
   product_group: string | null
   production_type: 'simple' | 'special'
@@ -25,6 +26,7 @@ export type CartaoDoCardapio = {
   nome: string
   descricao: string | null
   precoAPartirDe: number
+  valorACombinar: boolean
   idDoLink: string
   tamanhos: string[]
   encomenda: boolean

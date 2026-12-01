@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react'
 import { MessageCircle } from 'lucide-react'
 import { Link, Navigate, useNavigate } from 'react-router'
-import { entradaCentavos, type ItemCarrinho } from '@/lib/carrinho'
+import {
+  entradaCentavos,
+  personalizadoMisturado,
+  temPrecoSobConsulta,
+  type ItemCarrinho,
+} from '@/lib/carrinho'
 import { formatarDataCurta } from '@/lib/datas'
 import { formatarReais } from '@/lib/dinheiro'
 import { numeroWhatsappValido } from '@/lib/loja'
@@ -25,6 +30,14 @@ const LIMITE_NOTAS = 500
 const CONDICOES = [
   'A entrada de 50% é combinada pelo WhatsApp. É ela que garante a sua vaga.',
   'Seu horário fica reservado por 2 horas. Sem a entrada nesse prazo, a vaga é liberada.',
+  'A retirada é no local. Não fazemos entrega.',
+  'Mudanças e cancelamentos são combinados pelo WhatsApp.',
+]
+
+// Bolo personalizado: sem entrada no site, tudo combinado pelo WhatsApp
+const CONDICOES_A_COMBINAR = [
+  'Tamanho e valor são combinados pelo WhatsApp, antes de qualquer pagamento.',
+  'Seu horário fica reservado por 2 horas. Se não combinarmos nesse prazo, a vaga é liberada.',
   'A retirada é no local. Não fazemos entrega.',
   'Mudanças e cancelamentos são combinados pelo WhatsApp.',
 ]
@@ -188,15 +201,21 @@ export default function Revisao() {
   if (!retirada) return <Navigate to="/agendamento" replace />
   if (!cliente) return <Navigate to="/dados" replace />
 
-  const precoDoItem = (item: ItemCarrinho): number =>
-    conferencia.estado === 'ok'
+  // Item com valor a combinar nunca tem preco no site (a conferencia nao o "corrige")
+  const precoDoItem = (item: ItemCarrinho): number => {
+    if (item.precoSobConsulta) return 0
+    return conferencia.estado === 'ok'
       ? (conferencia.precos[item.id] ?? item.precoUnitarioCentavos)
       : item.precoUnitarioCentavos
+  }
+
+  const aCombinar = temPrecoSobConsulta(itens)
+  const misturado = personalizadoMisturado(itens)
 
   const indisponiveis = conferencia.estado === 'ok' ? conferencia.indisponiveis : []
   const precosMudaram =
     conferencia.estado === 'ok' &&
-    itens.some((i) => precoDoItem(i) !== i.precoUnitarioCentavos)
+    itens.some((i) => !i.precoSobConsulta && precoDoItem(i) !== i.precoUnitarioCentavos)
 
   const total = itens.reduce((soma, i) => soma + precoDoItem(i) * i.quantidade, 0)
   const entrada = entradaCentavos(total)
@@ -204,7 +223,8 @@ export default function Revisao() {
   const observacoes = montarObservacoes(itens)
   const notasLongas = observacoes.length > LIMITE_NOTAS
   const conferindo = conferencia.estado === 'carregando'
-  const travado = enviando || conferindo || indisponiveis.length > 0 || notasLongas
+  const travado =
+    enviando || conferindo || indisponiveis.length > 0 || notasLongas || misturado
 
   const enviar = async () => {
     if (enviando) return
@@ -275,6 +295,7 @@ export default function Revisao() {
         orderId: data.order_id,
         totalCentavos: data.total_cents,
         entradaCentavos: data.deposit_cents,
+        valorACombinar: data.price_on_request === true || aCombinar,
         holdExpiraEm: data.hold_expires_at,
         nome: cliente.nome,
         telefone: cliente.telefone,
@@ -327,6 +348,21 @@ export default function Revisao() {
           </p>
         )}
 
+        {misturado && (
+          <div
+            role="alert"
+            className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+          >
+            <p>
+              O Caseirinho Personalizado precisa ser pedido sozinho. Remova os outros bolos (ou o
+              personalizado) no carrinho para continuar.
+            </p>
+            <Link to="/carrinho" className={linkAcao}>
+              Ver carrinho
+            </Link>
+          </div>
+        )}
+
         {indisponiveis.length > 0 && (
           <div
             role="alert"
@@ -342,7 +378,7 @@ export default function Revisao() {
           </div>
         )}
 
-        {conferencia.estado === 'falhou' && (
+        {conferencia.estado === 'falhou' && !aCombinar && (
           <p className="text-sm text-marrom-suave">
             Não conseguimos conferir os valores agora. O valor final é o da loja e aparece depois
             do envio.
@@ -381,7 +417,9 @@ export default function Revisao() {
                   )}
                 </div>
                 <p className="shrink-0 text-marrom">
-                  {formatarReais(precoDoItem(item) * item.quantidade)}
+                  {item.precoSobConsulta
+                    ? 'A combinar'
+                    : formatarReais(precoDoItem(item) * item.quantidade)}
                 </p>
               </li>
             ))}
@@ -430,25 +468,34 @@ export default function Revisao() {
       </div>
 
       <aside className="space-y-5 rounded-2xl border border-border bg-muted p-5 lg:sticky lg:top-6">
-        <dl className="space-y-1 text-marrom">
-          <div className="flex justify-between">
-            <dt>Total</dt>
-            <dd className="font-semibold">{formatarReais(total)}</dd>
+        {aCombinar ? (
+          <div className="text-marrom">
+            <p className="font-semibold">Valor a combinar pelo WhatsApp</p>
+            <p className="mt-1 text-sm text-marrom-suave">
+              Não há total nem entrada agora. Tamanho e valor são combinados com a loja.
+            </p>
           </div>
-          <div className="flex justify-between">
-            <dt>Entrada (50%)</dt>
-            <dd>{formatarReais(entrada)}</dd>
-          </div>
-          <div className="flex justify-between text-marrom-suave">
-            <dt>Saldo na retirada</dt>
-            <dd>{formatarReais(total - entrada)}</dd>
-          </div>
-        </dl>
+        ) : (
+          <dl className="space-y-1 text-marrom">
+            <div className="flex justify-between">
+              <dt>Total</dt>
+              <dd className="font-semibold">{formatarReais(total)}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt>Entrada (50%)</dt>
+              <dd>{formatarReais(entrada)}</dd>
+            </div>
+            <div className="flex justify-between text-marrom-suave">
+              <dt>Saldo na retirada</dt>
+              <dd>{formatarReais(total - entrada)}</dd>
+            </div>
+          </dl>
+        )}
 
         <div className="border-t border-border pt-4">
           <h2 className="text-base font-semibold text-marrom">Condições de encomenda</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-marrom-suave">
-            {CONDICOES.map((texto) => (
+            {(aCombinar ? CONDICOES_A_COMBINAR : CONDICOES).map((texto) => (
               <li key={texto}>{texto}</li>
             ))}
           </ul>
@@ -529,8 +576,9 @@ export default function Revisao() {
                 : 'Finalizar pelo WhatsApp'}
           </button>
           <p className="text-center text-sm text-marrom-suave">
-            Vamos registrar o pedido e abrir o WhatsApp com a mensagem pronta. A entrada é
-            confirmada pela loja.
+            {aCombinar
+              ? 'Vamos registrar o pedido e abrir o WhatsApp com a mensagem pronta. Tamanho e valor são combinados com a loja.'
+              : 'Vamos registrar o pedido e abrir o WhatsApp com a mensagem pronta. A entrada é confirmada pela loja.'}
           </p>
           <Link
             to="/dados"

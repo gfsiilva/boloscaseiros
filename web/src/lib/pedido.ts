@@ -25,6 +25,7 @@ export type RespostaPedido = {
   total_cents: number
   deposit_cents: number
   hold_expires_at: string
+  price_on_request?: boolean
 }
 
 export function respostaValida(x: unknown): x is RespostaPedido {
@@ -34,7 +35,8 @@ export function respostaValida(x: unknown): x is RespostaPedido {
     typeof r.order_id === 'string' &&
     typeof r.total_cents === 'number' &&
     typeof r.deposit_cents === 'number' &&
-    typeof r.hold_expires_at === 'string'
+    typeof r.hold_expires_at === 'string' &&
+    (r.price_on_request === undefined || typeof r.price_on_request === 'boolean')
   )
 }
 
@@ -55,6 +57,19 @@ export function traduzirErroPedido(texto: string): ErroPedido {
     const dica = m ? ` A primeira retirada possível é ${m[1]}.` : ''
     return {
       mensagem: `Esse horário já não respeita o prazo do seu pedido.${dica} Escolha outro horário.`,
+      acao: 'agendamento',
+    }
+  }
+  if (t.includes('sozinho')) {
+    return {
+      mensagem:
+        'O bolo personalizado precisa ser pedido sozinho. Remova os outros bolos do carrinho ou faça um pedido separado.',
+      acao: 'carrinho',
+    }
+  }
+  if (t.includes('ja esta cheio') || t.includes('so aceita pedidos feitos')) {
+    return {
+      mensagem: 'Esse horário não está mais disponível para o seu pedido. Escolha outro horário.',
       acao: 'agendamento',
     }
   }
@@ -123,6 +138,8 @@ export type PedidoEnviado = {
   orderId: string
   totalCentavos: number
   entradaCentavos: number
+  // true = valor a combinar pelo WhatsApp (bolo personalizado): sem total nem entrada
+  valorACombinar: boolean
   holdExpiraEm: string
   nome: string
   telefone: string
@@ -162,6 +179,7 @@ export function lerPedidoEnviado(): PedidoEnviado | null {
       typeof x.orderId === 'string' &&
       typeof x.totalCentavos === 'number' &&
       typeof x.entradaCentavos === 'number' &&
+      (x.valorACombinar === undefined || typeof x.valorACombinar === 'boolean') &&
       typeof x.holdExpiraEm === 'string' &&
       typeof x.nome === 'string' &&
       typeof x.telefone === 'string' &&
@@ -174,6 +192,7 @@ export function lerPedidoEnviado(): PedidoEnviado | null {
         orderId: x.orderId,
         totalCentavos: x.totalCentavos,
         entradaCentavos: x.entradaCentavos,
+        valorACombinar: x.valorACombinar === true,
         holdExpiraEm: x.holdExpiraEm,
         nome: x.nome,
         telefone: x.telefone,

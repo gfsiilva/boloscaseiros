@@ -21,11 +21,17 @@ function simplificar(texto: string): string {
     .toLowerCase()
 }
 
+// Cards com valor a combinar (sem preco) ficam sempre no fim, em qualquer ordem
 function ordenar(cartoes: CartaoDoCardapio[], ordem: Ordem): CartaoDoCardapio[] {
-  const copia = [...cartoes]
-  if (ordem === 'maior-preco') return copia.sort((a, b) => b.precoAPartirDe - a.precoAPartirDe)
-  if (ordem === 'nome') return copia.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
-  return copia.sort((a, b) => a.precoAPartirDe - b.precoAPartirDe)
+  const comparar = (a: CartaoDoCardapio, b: CartaoDoCardapio): number => {
+    if (ordem === 'maior-preco') return b.precoAPartirDe - a.precoAPartirDe
+    if (ordem === 'nome') return a.nome.localeCompare(b.nome, 'pt-BR')
+    return a.precoAPartirDe - b.precoAPartirDe
+  }
+  return [...cartoes].sort((a, b) => {
+    if (a.valorACombinar !== b.valorACombinar) return a.valorACombinar ? 1 : -1
+    return comparar(a, b)
+  })
 }
 
 const campo =
