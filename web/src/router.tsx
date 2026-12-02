@@ -10,6 +10,9 @@ import Revisao from '@/pages/Revisao'
 import Confirmacao from '@/pages/Confirmacao'
 import TesteBanco from '@/pages/TesteBanco'
 import NaoEncontrada from '@/pages/NaoEncontrada'
+import AdminGuard from '@/components/admin/AdminGuard'
+import AdminLogin from '@/pages/admin/AdminLogin'
+import AdminInicio from '@/pages/admin/AdminInicio'
 
 export const router = createBrowserRouter([
   {
@@ -27,5 +30,11 @@ export const router = createBrowserRouter([
       { path: 'teste-banco', element: <TesteBanco /> },
       { path: '*', element: <NaoEncontrada /> },
     ],
+  },
+  { path: '/admin/login', element: <AdminLogin /> },
+  {
+    path: '/admin',
+    element: <AdminGuard />,
+    children: [{ index: true, element: <AdminInicio /> }],
   },
 ])
