@@ -16,6 +16,7 @@ import AdminLogin from '@/pages/admin/AdminLogin'
 import AdminInicio from '@/pages/admin/AdminInicio'
 import AdminPedidos from '@/pages/admin/AdminPedidos'
 import AdminAgenda from '@/pages/admin/AdminAgenda'
+import AdminProdutos from '@/pages/admin/AdminProdutos'
 
 export const router = createBrowserRouter([
   {
@@ -45,6 +46,7 @@ export const router = createBrowserRouter([
           { index: true, element: <AdminInicio /> },
           { path: 'pedidos', element: <AdminPedidos /> },
           { path: 'agenda', element: <AdminAgenda /> },
+          { path: 'produtos', element: <AdminProdutos /> },
         ],
       },
     ],
