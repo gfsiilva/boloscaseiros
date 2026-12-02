@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router'
-import { ClipboardList, LayoutDashboard, LogOut, Menu, X } from 'lucide-react'
+import { CalendarDays, ClipboardList, LayoutDashboard, LogOut, Menu, X } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAdminSessao } from '@/lib/useAdminSessao'
 
 const itens = [
   { to: '/admin', rotulo: 'In\u00edcio', icone: LayoutDashboard, fim: true },
   { to: '/admin/pedidos', rotulo: 'Pedidos', icone: ClipboardList, fim: false },
+  { to: '/admin/agenda', rotulo: 'Agenda', icone: CalendarDays, fim: false },
 ]
 
 function MenuLateral({ aoNavegar }: { aoNavegar: () => void }) {
