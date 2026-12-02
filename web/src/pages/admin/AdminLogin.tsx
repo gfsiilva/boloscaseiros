@@ -76,7 +76,7 @@ export default function AdminLogin() {
         )}
         {estado === 'nao-admin' && (
           <p role="alert" className="mb-4 text-sm text-destructive">
-            Esta conta nÃ£o tem acesso ao painel.
+            Esta conta não tem acesso ao painel.
           </p>
         )}
 

@@ -24,8 +24,8 @@ export default function AdminGuard() {
         <div className="w-full max-w-sm rounded-xl border border-border bg-card p-6 text-center">
           <p className="mb-4 text-sm text-foreground">
             {estado === 'nao-admin'
-              ? 'Esta conta nÃ£o tem acesso ao painel.'
-              : 'NÃ£o foi possÃ­vel conferir o acesso. Tente de novo.'}
+              ? 'Esta conta não tem acesso ao painel.'
+              : 'Não foi possível conferir o acesso. Tente de novo.'}
           </p>
           <Button onClick={() => supabase.auth.signOut()}>Sair</Button>
         </div>
