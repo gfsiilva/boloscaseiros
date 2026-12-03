@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { ArrowRight, Cake, Check, Clock, ShoppingBag } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 
 type Status = 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'expired'
 
+type Item = {
+  product_name: string
+  flavor_name: string | null
+  quantity: number
+}
 type Pedido = {
   order_id: string
   short_code?: string | null
@@ -12,20 +18,12 @@ type Pedido = {
   pickup_date: string
   pickup_time: string
   total_cents: number
-  paid_cents: number
-  remaining_cents: number
   price_on_request?: boolean | null
   hold_expires_at?: string | null
+  created_at?: string | null
+  items?: Item[] | null
 }
-
-type Periodo = 'hoje' | 'semana' | 'mes' | 'tudo'
-
-const periodos: { valor: Periodo; rotulo: string }[] = [
-  { valor: 'hoje', rotulo: 'Hoje' },
-  { valor: 'semana', rotulo: '7 dias' },
-  { valor: 'mes', rotulo: 'M\u00eas' },
-  { valor: 'tudo', rotulo: 'Tudo' },
-]
+type Caixa = { received_cents: number; expenses_cents: number; result_cents: number }
 
 const rotuloStatus: Record<Status, string> = {
   pending: 'Aguardando',
@@ -43,6 +41,10 @@ const corStatus: Record<Status, string> = {
   expired: 'bg-[#e9dccb] text-[#7a5f52]',
 }
 
+const diasSemana = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'S\u00e1b', 'Dom']
+
+const caixaClasse = 'rounded-2xl border border-[#eadfce] bg-[#fffaf3] p-4'
+
 function brl(centavos: number) {
   return (centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 }
@@ -56,10 +58,43 @@ function hojeSp() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
 }
 
+function horaSp() {
+  return Number(
+    new Date().toLocaleString('en-GB', {
+      timeZone: 'America/Sao_Paulo',
+      hour: '2-digit',
+      hour12: false,
+    }),
+  )
+}
+
+function dataExtensa() {
+  const t = new Date().toLocaleDateString('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+    weekday: 'long',
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+  })
+  return t.charAt(0).toUpperCase() + t.slice(1)
+}
+
 function somaDias(iso: string, n: number) {
   const d = new Date(iso + 'T12:00:00Z')
   d.setUTCDate(d.getUTCDate() + n)
   return d.toISOString().slice(0, 10)
+}
+
+function qtd(p: Pedido) {
+  return (p.items ?? []).reduce((s, i) => s + i.quantity, 0)
+}
+
+function Chip({ status }: { status: Status }) {
+  return (
+    <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${corStatus[status]}`}>
+      {rotuloStatus[status]}
+    </span>
+  )
 }
 
 function Metrica({
@@ -67,20 +102,22 @@ function Metrica({
   valor,
   detalhe,
   to,
+  icone,
 }: {
   titulo: string
   valor: string
   detalhe: string
   to: string
+  icone: React.ReactNode
 }) {
   return (
-    <Link
-      to={to}
-      className="block rounded-xl border border-border bg-card p-4 transition-colors hover:bg-muted"
-    >
-      <p className="text-sm text-muted-foreground">{titulo}</p>
+    <Link to={to} className={caixaClasse + ' block transition-colors hover:bg-[#fdf3e4]'}>
+      <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+        <span className="text-[#b77a48]">{icone}</span>
+        {titulo}
+      </div>
       <p
-        className="mt-1 text-2xl font-semibold text-foreground"
+        className="mt-2 text-3xl font-semibold text-[#4b3027]"
         style={{ fontFamily: 'var(--font-display)' }}
       >
         {valor}
@@ -90,152 +127,135 @@ function Metrica({
   )
 }
 
-function Linha({ p }: { p: Pedido }) {
-  const codigo = p.short_code ?? p.order_id.slice(0, 6).toUpperCase()
-  return (
-    <li>
-      <Link
-        to={`/admin/pedidos?status=${p.status}`}
-        className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted p-2 text-sm hover:bg-[var(--bege)]"
-      >
-        <span>
-          <span className="text-muted-foreground">#{codigo}</span> {p.customer_name}
-        </span>
-        <span className="flex items-center gap-2 text-muted-foreground">
-          {dataBr(p.pickup_date)} {p.pickup_time.slice(0, 5)}
-          {' \u00b7 '}
-          {p.price_on_request ? 'sob consulta' : brl(p.total_cents)}
-          <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${corStatus[p.status]}`}>
-            {rotuloStatus[p.status]}
-          </span>
-        </span>
-      </Link>
-    </li>
-  )
-}
-
-function Lista({
+function Painel({
   titulo,
-  vazio,
-  pedidos,
+  to,
+  rotuloLink,
+  children,
+  className,
 }: {
   titulo: string
-  vazio: string
-  pedidos: Pedido[]
+  to?: string
+  rotuloLink?: string
+  children: React.ReactNode
+  className?: string
 }) {
   return (
-    <section className="rounded-xl border border-border bg-card p-4">
-      <div className="mb-3 flex items-baseline justify-between gap-2">
+    <section className={caixaClasse + ' ' + (className ?? '')}>
+      <div className="mb-3 flex items-center justify-between gap-2">
         <h2
-          className="text-lg font-semibold text-foreground"
+          className="text-lg font-semibold text-[#4b3027]"
           style={{ fontFamily: 'var(--font-display)' }}
         >
           {titulo}
         </h2>
-        <span className="text-xl font-semibold text-primary">{pedidos.length}</span>
+        {to && (
+          <Link to={to} className="flex items-center gap-1 text-xs font-medium text-[#b77a48]">
+            {rotuloLink}
+            <ArrowRight className="size-3.5" />
+          </Link>
+        )}
       </div>
-      {pedidos.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{vazio}</p>
-      ) : (
-        <ul className="space-y-2">
-          {pedidos.map((p) => (
-            <Linha key={p.order_id} p={p} />
-          ))}
-        </ul>
-      )}
+      {children}
     </section>
   )
 }
 
 export default function AdminInicio() {
-  const [periodo, setPeriodo] = useState<Periodo>('mes')
+  const [hoje] = useState(hojeSp)
+  const [hora] = useState(horaSp)
+  const [dataTxt] = useState(dataExtensa)
+  const [agora] = useState(() => Date.now())
   const [resultado, setResultado] = useState<{
     pronto: boolean
     pedidos: Pedido[]
+    caixa: Caixa | null
     erro: string | null
-  }>({ pronto: false, pedidos: [], erro: null })
+  }>({ pronto: false, pedidos: [], caixa: null, erro: null })
 
   useEffect(() => {
     let ativo = true
-    supabase
-      .rpc('admin_list_orders', {
+    Promise.all([
+      supabase.rpc('admin_list_orders', {
         p_statuses: null,
         p_from: null,
         p_to: null,
         p_limit: 500,
+      }),
+      supabase.rpc('admin_cash_summary', { p_from: hoje.slice(0, 8) + '01', p_to: hoje }),
+    ]).then(([ped, cx]) => {
+      if (!ativo) return
+      if (ped.error) {
+        setResultado({ pronto: true, pedidos: [], caixa: null, erro: ped.error.message })
+        return
+      }
+      setResultado({
+        pronto: true,
+        pedidos: Array.isArray(ped.data) ? (ped.data as unknown as Pedido[]) : [],
+        caixa: cx.data ? (cx.data as unknown as Caixa) : null,
+        erro: null,
       })
-      .then(({ data, error }) => {
-        if (!ativo) return
-        if (error) {
-          setResultado({ pronto: true, pedidos: [], erro: error.message })
-          return
-        }
-        setResultado({
-          pronto: true,
-          pedidos: Array.isArray(data) ? (data as unknown as Pedido[]) : [],
-          erro: null,
-        })
-      })
+    })
     return () => {
       ativo = false
     }
-  }, [])
+  }, [hoje])
 
-  const hoje = hojeSp()
-  const agora = Date.now()
+  const saudacao = hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite'
+
+  const reservaViva = (p: Pedido) =>
+    !p.hold_expires_at || new Date(p.hold_expires_at).getTime() > agora
+  const valido = (p: Pedido) =>
+    p.status === 'confirmed' ||
+    p.status === 'completed' ||
+    (p.status === 'pending' && reservaViva(p))
   const porRetirada = (a: Pedido, b: Pedido) =>
     (a.pickup_date + a.pickup_time).localeCompare(b.pickup_date + b.pickup_time)
 
-  const noPeriodo = (p: Pedido) => {
-    if (periodo === 'hoje') return p.pickup_date === hoje
-    if (periodo === 'semana') return p.pickup_date >= somaDias(hoje, -6) && p.pickup_date <= hoje
-    if (periodo === 'mes') return p.pickup_date.slice(0, 7) === hoje.slice(0, 7)
-    return true
-  }
-
   const todos = resultado.pedidos
-  const confirmadosPeriodo = todos.filter((p) => p.status === 'confirmed' && noPeriodo(p))
-  const concluidosPeriodo = todos.filter((p) => p.status === 'completed' && noPeriodo(p))
+  const doMes = todos.filter((p) => valido(p) && p.pickup_date.slice(0, 7) === hoje.slice(0, 7))
+  const aguardando = todos.filter((p) => p.status === 'pending' && reservaViva(p))
+  const confirmados = todos.filter((p) => p.status === 'confirmed')
+  const deHoje = todos.filter((p) => valido(p) && p.pickup_date === hoje).sort(porRetirada)
+  const itensHoje = deHoje.reduce((s, p) => s + qtd(p), 0)
 
-  const recebido = [...confirmadosPeriodo, ...concluidosPeriodo].reduce(
-    (s, p) => s + p.paid_cents,
-    0,
-  )
-  const aReceber = confirmadosPeriodo.reduce((s, p) => s + p.remaining_cents, 0)
-  const vendido = concluidosPeriodo.reduce((s, p) => s + p.total_cents, 0)
-  const ticket = concluidosPeriodo.length > 0 ? Math.round(vendido / concluidosPeriodo.length) : 0
+  const dow = new Date(hoje + 'T12:00:00Z').getUTCDay()
+  const segunda = somaDias(hoje, -((dow + 6) % 7))
+  const semana = diasSemana.map((rotulo, i) => {
+    const data = somaDias(segunda, i)
+    const total = todos
+      .filter((p) => valido(p) && p.pickup_date === data)
+      .reduce((s, p) => s + qtd(p), 0)
+    return { rotulo, data, total }
+  })
+  const maxSemana = Math.max(1, ...semana.map((d) => d.total))
 
-  const aguardando = todos
-    .filter(
-      (p) =>
-        p.status === 'pending' &&
-        (!p.hold_expires_at || new Date(p.hold_expires_at).getTime() > agora),
-    )
-    .sort(porRetirada)
-  const totalAguardando = aguardando.reduce((s, p) => s + p.total_cents, 0)
-
-  const deHoje = todos
-    .filter(
-      (p) =>
-        p.pickup_date === hoje &&
-        (p.status === 'confirmed' ||
-          p.status === 'completed' ||
-          (p.status === 'pending' && aguardando.includes(p))),
-    )
-    .sort(porRetirada)
   const proximas = todos
-    .filter((p) => p.status === 'confirmed' && p.pickup_date > hoje)
+    .filter((p) => valido(p) && p.status !== 'completed' && p.pickup_date >= hoje)
     .sort(porRetirada)
-    .slice(0, 8)
+    .slice(0, 5)
+
+  const chaveRecente = (p: Pedido) => p.created_at ?? p.pickup_date + p.pickup_time
+  const recentes = [...todos]
+    .sort((a, b) => chaveRecente(b).localeCompare(chaveRecente(a)))
+    .slice(0, 5)
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <h1
-        className="mb-4 text-2xl font-semibold text-foreground"
-        style={{ fontFamily: 'var(--font-display)' }}
-      >
-        Painel da loja
-      </h1>
+    <div className="mx-auto max-w-6xl">
+      <div className="mb-6">
+        <h1
+          className="text-3xl font-semibold text-[#4b3027]"
+          style={{ fontFamily: 'var(--font-display)' }}
+        >
+          {saudacao + '!'}
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          {dataTxt}
+          {resultado.pronto && !resultado.erro
+            ? ` \u00b7 ${deHoje.length} retirada(s) hoje`
+            : ''}
+        </p>
+      </div>
 
       {!resultado.pronto && <p className="text-sm text-muted-foreground">Carregando...</p>}
       {resultado.pronto && resultado.erro && (
@@ -247,75 +267,189 @@ export default function AdminInicio() {
 
       {resultado.pronto && !resultado.erro && (
         <div className="space-y-5">
-          <div>
-            <div className="mb-3 flex flex-wrap gap-2">
-              {periodos.map((x) => (
-                <button
-                  key={x.valor}
-                  type="button"
-                  onClick={() => setPeriodo(x.valor)}
-                  className={
-                    'rounded-full border px-4 py-1.5 text-sm font-medium ' +
-                    (periodo === x.valor
-                      ? 'border-transparent bg-primary text-primary-foreground'
-                      : 'border-border bg-card text-foreground')
-                  }
-                >
-                  {x.rotulo}
-                </button>
-              ))}
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Metrica
-                titulo="Recebido"
-                valor={brl(recebido)}
-                detalhe={'Sinais e saldos dos pedidos confirmados e retirados'}
-                to="/admin/pedidos?status=completed"
-              />
-              <Metrica
-                titulo="A receber"
-                valor={brl(aReceber)}
-                detalhe={`${confirmadosPeriodo.length} pedido(s) confirmado(s) esperando retirada`}
-                to="/admin/pedidos?status=confirmed"
-              />
-              <Metrica
-                titulo={'Vendas conclu\u00eddas'}
-                valor={brl(vendido)}
-                detalhe={`${concluidosPeriodo.length} retirado(s) \u00b7 ticket m\u00e9dio ${brl(ticket)}`}
-                to="/admin/pedidos?status=completed"
-              />
-              <Metrica
-                titulo="Aguardando pagamento"
-                valor={brl(totalAguardando)}
-                detalhe={`${aguardando.length} pedido(s) com a reserva valendo`}
-                to="/admin/pedidos?status=pending"
-              />
-            </div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Metrica
+              titulo={'Pedidos no m\u00eas'}
+              valor={String(doMes.length)}
+              detalhe={'Pela data de retirada, sem cancelados'}
+              to="/admin/pedidos"
+              icone={<ShoppingBag className="size-4" />}
+            />
+            <Metrica
+              titulo="Aguardando pagamento"
+              valor={String(aguardando.length)}
+              detalhe={'Reserva ainda valendo'}
+              to="/admin/pedidos?status=pending"
+              icone={<Clock className="size-4" />}
+            />
+            <Metrica
+              titulo="Confirmados"
+              valor={String(confirmados.length)}
+              detalhe={'Sinal pago, esperando retirada'}
+              to="/admin/pedidos?status=confirmed"
+              icone={<Check className="size-4" />}
+            />
+            <Metrica
+              titulo={'Produ\u00e7\u00e3o de hoje'}
+              valor={`${itensHoje} ${itensHoje === 1 ? 'item' : 'itens'}`}
+              detalhe={'Pedidos com retirada hoje'}
+              to="/admin/agenda"
+              icone={<Cake className="size-4" />}
+            />
           </div>
 
-          <Lista
-            titulo="Hoje na confeitaria"
-            vazio="Nenhum pedido para retirada hoje."
-            pedidos={deHoje}
-          />
-          <Lista
-            titulo={'Pr\u00f3ximas retiradas'}
-            vazio={'Nenhuma retirada confirmada nos pr\u00f3ximos dias.'}
-            pedidos={proximas}
-          />
+          <Painel
+            titulo={'Caixa do m\u00eas'}
+            to="/admin/despesas"
+            rotuloLink={'Ver despesas'}
+          >
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <p className="text-xs text-muted-foreground">Recebido</p>
+                <p className="text-xl font-semibold text-[#4b3027]">
+                  {resultado.caixa ? brl(resultado.caixa.received_cents) : '-'}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">{'Sa\u00eddas'}</p>
+                <p className="text-xl font-semibold text-[#4b3027]">
+                  {resultado.caixa ? brl(resultado.caixa.expenses_cents) : '-'}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Resultado</p>
+                <p
+                  className={
+                    'text-xl font-semibold ' +
+                    (resultado.caixa && resultado.caixa.result_cents < 0
+                      ? 'text-destructive'
+                      : 'text-[#5a6a4a]')
+                  }
+                >
+                  {resultado.caixa ? brl(resultado.caixa.result_cents) : '-'}
+                </p>
+              </div>
+            </div>
+          </Painel>
+
+          <div className="grid gap-5 xl:grid-cols-3">
+            <Painel titulo={'Produ\u00e7\u00e3o da semana'}>
+              <p className="mb-3 text-xs text-muted-foreground">
+                {'Itens por dia de retirada'}
+              </p>
+              <div className="flex h-44 items-end gap-2">
+                {semana.map((d) => (
+                  <div key={d.data} className="flex h-full flex-1 flex-col justify-end">
+                    <p className="mb-1 text-center text-xs font-medium text-[#4b3027]">
+                      {d.total}
+                    </p>
+                    <div
+                      className={
+                        'w-full rounded-t-md ' +
+                        (d.data === hoje ? 'bg-[#b77a48]' : 'bg-[#d9b48f]')
+                      }
+                      style={{
+                        height: d.total > 0 ? `${Math.round((d.total / maxSemana) * 100)}%` : '4px',
+                        opacity: d.total > 0 ? 1 : 0.4,
+                      }}
+                    />
+                    <p className="mt-1 text-center text-xs text-muted-foreground">{d.rotulo}</p>
+                  </div>
+                ))}
+              </div>
+            </Painel>
+
+            <Painel titulo={'Produ\u00e7\u00e3o de hoje'} to="/admin/agenda" rotuloLink="Agenda">
+              {deHoje.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {'Nenhum pedido para retirada hoje.'}
+                </p>
+              ) : (
+                <ul className="space-y-3">
+                  {deHoje.map((p) => (
+                    <li key={p.order_id} className="text-sm">
+                      <p className="font-medium text-foreground">
+                        {p.pickup_time.slice(0, 5)} {'\u00b7'} {p.customer_name}
+                      </p>
+                      {(p.items ?? []).map((i, k) => (
+                        <p key={k} className="text-muted-foreground">
+                          {i.quantity}x {i.product_name}
+                          {i.flavor_name ? ` (${i.flavor_name})` : ''}
+                        </p>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Painel>
+
+            <Painel
+              titulo={'Pr\u00f3ximas retiradas'}
+              to="/admin/pedidos?status=confirmed"
+              rotuloLink="Ver pedidos"
+            >
+              {proximas.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {'Nenhuma retirada nos pr\u00f3ximos dias.'}
+                </p>
+              ) : (
+                <ul className="space-y-3">
+                  {proximas.map((p) => (
+                    <li key={p.order_id} className="flex items-center justify-between gap-2 text-sm">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-foreground">{p.customer_name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {dataBr(p.pickup_date)} {'\u00e0s'} {p.pickup_time.slice(0, 5)}
+                        </p>
+                      </div>
+                      <Chip status={p.status} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Painel>
+          </div>
+
+          <Painel titulo="Pedidos recentes" to="/admin/pedidos" rotuloLink="Ver todos os pedidos">
+            {recentes.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nenhum pedido ainda.</p>
+            ) : (
+              <div>
+                <div className="hidden gap-3 border-b border-[#eadfce] pb-2 text-xs font-medium text-muted-foreground md:grid md:grid-cols-[80px_1fr_90px_70px_110px_110px]">
+                  <span>Pedido</span>
+                  <span>Cliente</span>
+                  <span>Retirada</span>
+                  <span>{'Hor\u00e1rio'}</span>
+                  <span>Valor</span>
+                  <span>Status</span>
+                </div>
+                {recentes.map((p) => (
+                  <Link
+                    key={p.order_id}
+                    to={`/admin/pedidos?status=${p.status}`}
+                    className="grid gap-1 border-b border-[#eadfce] py-3 text-sm last:border-0 md:grid-cols-[80px_1fr_90px_70px_110px_110px] md:items-center md:gap-3"
+                  >
+                    <span className="text-muted-foreground">
+                      #{p.short_code ?? p.order_id.slice(0, 6).toUpperCase()}
+                    </span>
+                    <span className="font-medium text-foreground">{p.customer_name}</span>
+                    <span>{dataBr(p.pickup_date)}</span>
+                    <span>{p.pickup_time.slice(0, 5)}</span>
+                    <span>{p.price_on_request ? 'sob consulta' : brl(p.total_cents)}</span>
+                    <span>
+                      <Chip status={p.status} />
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </Painel>
 
           <p className="text-xs text-muted-foreground">
-            {'Os valores usam a data de retirada do pedido. Sa\u00eddas e despesas ainda n\u00e3o s\u00e3o controladas pelo painel.'}
+            {'Os pedidos usam a data de retirada. O caixa usa a data em que o pagamento foi confirmado e as despesas lan\u00e7adas. Capacidade em pontos, \u201cem produ\u00e7\u00e3o\u201d e a foto do cart\u00e3o \u201cHoje na confeitaria\u201d ficam para a pr\u00f3xima etapa.'}
           </p>
         </div>
       )}
-
-      <Link
-        to="/admin/pedidos"
-        className="mt-6 inline-block rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground"
-      >
-        Ver todos os pedidos
-      </Link>
     </div>
   )
 }

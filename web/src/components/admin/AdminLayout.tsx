@@ -34,9 +34,7 @@ function MenuLateral({ aoNavegar }: { aoNavegar: () => void }) {
             onClick={aoNavegar}
             className={({ isActive }) =>
               'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ' +
-              (isActive
-                ? 'bg-[var(--sidebar-primary)] text-white'
-                : 'text-white/80 hover:bg-white/10')
+              (isActive ? 'bg-[#b77a48] text-white' : 'text-white/80 hover:bg-white/10')
             }
           >
             <Icone className="size-4" />
@@ -52,13 +50,24 @@ function Marca() {
   return (
     <div className="px-5 py-5">
       <p
-        className="text-lg font-semibold text-white"
+        className="text-xl font-semibold text-white"
         style={{ fontFamily: 'var(--font-display)' }}
       >
-        Bolos Caseiros
+        Juliete
       </p>
-      <p className="text-xs text-white/60">Painel da loja</p>
+      <p className="text-[11px] uppercase tracking-widest text-white/60">Bolos Caseiros</p>
     </div>
+  )
+}
+
+function Rodape() {
+  return (
+    <p
+      className="mt-auto px-5 pb-6 text-center text-base italic text-white/70"
+      style={{ fontFamily: 'var(--font-display)' }}
+    >
+      {'Bolos que tornam momentos mais especiais.'}
+    </p>
   )
 }
 
@@ -73,15 +82,16 @@ export default function AdminLayout() {
   }
 
   return (
-    <div className="flex min-h-screen bg-background">
-      <aside className="hidden w-60 shrink-0 flex-col bg-[var(--sidebar)] md:flex">
+    <div className="flex min-h-screen bg-[#f8f3eb]">
+      <aside className="hidden w-60 shrink-0 flex-col bg-[#4b3027] md:flex">
         <Marca />
         <MenuLateral aoNavegar={() => {}} />
+        <Rodape />
       </aside>
 
       {aberto && (
         <div className="fixed inset-0 z-40 flex md:hidden">
-          <div className="flex w-64 flex-col bg-[var(--sidebar)]">
+          <div className="flex w-64 flex-col bg-[#4b3027]">
             <div className="flex items-center justify-between pr-3">
               <Marca />
               <button
@@ -94,6 +104,7 @@ export default function AdminLayout() {
               </button>
             </div>
             <MenuLateral aoNavegar={() => setAberto(false)} />
+            <Rodape />
           </div>
           <button
             type="button"
@@ -105,7 +116,7 @@ export default function AdminLayout() {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-card px-4 py-3">
+        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-[#eadfce] bg-[#f8f3eb] px-4 py-3">
           <button
             type="button"
             aria-label="Abrir menu"
@@ -118,7 +129,7 @@ export default function AdminLayout() {
           <button
             type="button"
             onClick={sair}
-            className="flex items-center gap-2 rounded-full bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground"
+            className="flex items-center gap-2 rounded-full bg-[#b77a48] px-4 py-1.5 text-sm font-medium text-white"
           >
             <LogOut className="size-4" />
             Sair
