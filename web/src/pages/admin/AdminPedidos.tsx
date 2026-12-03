@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { supabase } from '@/lib/supabase'
 import { Button } from '@/components/ui/button'
 
@@ -235,7 +236,13 @@ function PedidoCard({ p, aoMudar }: { p: Pedido; aoMudar: () => void }) {
 }
 
 export default function AdminPedidos() {
-  const [filtro, setFiltro] = useState<Status | null>(null)
+  const [params] = useSearchParams()
+  const inicial = params.get('status') as Status | null
+  const [filtro, setFiltro] = useState<Status | null>(
+    inicial && ['pending', 'confirmed', 'completed', 'cancelled', 'expired'].includes(inicial)
+      ? inicial
+      : null,
+  )
   const [recarga, setRecarga] = useState(0)
   const [resultado, setResultado] = useState<{
     chave: string
