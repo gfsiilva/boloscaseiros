@@ -34,7 +34,7 @@ function MenuLateral({ aoNavegar }: { aoNavegar: () => void }) {
             onClick={aoNavegar}
             className={({ isActive }) =>
               'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ' +
-              (isActive ? 'bg-[#b77a48] text-white' : 'text-white/80 hover:bg-white/10')
+              (isActive ? 'bg-[#bf5068] text-white' : 'text-[#4b3027] hover:bg-white')
             }
           >
             <Icone className="size-4" />
@@ -50,12 +50,12 @@ function Marca() {
   return (
     <div className="px-5 py-5">
       <p
-        className="text-xl font-semibold text-white"
+        className="text-xl font-semibold text-[#4b3027]"
         style={{ fontFamily: 'var(--font-display)' }}
       >
         Juliete
       </p>
-      <p className="text-[11px] uppercase tracking-widest text-white/60">Bolos Caseiros</p>
+      <p className="text-[11px] uppercase tracking-widest text-[#bf5068]">Bolos Caseiros</p>
     </div>
   )
 }
@@ -63,7 +63,7 @@ function Marca() {
 function Rodape() {
   return (
     <p
-      className="mt-auto px-5 pb-6 text-center text-base italic text-white/70"
+      className="mt-auto px-5 pb-6 text-center text-base italic text-[#4b3027]/70"
       style={{ fontFamily: 'var(--font-display)' }}
     >
       {'Bolos que tornam momentos mais especiais.'}
@@ -82,8 +82,8 @@ export default function AdminLayout() {
   }
 
   return (
-    <div className="flex min-h-screen bg-[#f8f3eb]">
-      <aside className="hidden w-60 shrink-0 flex-col bg-[#4b3027] md:flex">
+    <div className="flex min-h-screen bg-white">
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-[#f3d9d7] bg-[#fdeeee] md:flex">
         <Marca />
         <MenuLateral aoNavegar={() => {}} />
         <Rodape />
@@ -91,14 +91,14 @@ export default function AdminLayout() {
 
       {aberto && (
         <div className="fixed inset-0 z-40 flex md:hidden">
-          <div className="flex w-64 flex-col bg-[#4b3027]">
+          <div className="flex w-64 flex-col border-r border-[#f3d9d7] bg-[#fdeeee]">
             <div className="flex items-center justify-between pr-3">
               <Marca />
               <button
                 type="button"
                 aria-label="Fechar menu"
                 onClick={() => setAberto(false)}
-                className="rounded-md p-2 text-white/80 hover:bg-white/10"
+                className="rounded-md p-2 text-[#4b3027] hover:bg-white"
               >
                 <X className="size-5" />
               </button>
@@ -116,7 +116,7 @@ export default function AdminLayout() {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-[#eadfce] bg-[#f8f3eb] px-4 py-3">
+        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-[#f3d9d7] bg-white px-4 py-3">
           <button
             type="button"
             aria-label="Abrir menu"
@@ -129,7 +129,7 @@ export default function AdminLayout() {
           <button
             type="button"
             onClick={sair}
-            className="flex items-center gap-2 rounded-full bg-[#b77a48] px-4 py-1.5 text-sm font-medium text-white"
+            className="flex items-center gap-2 rounded-full bg-[#bf5068] px-4 py-1.5 text-sm font-medium text-white"
           >
             <LogOut className="size-4" />
             Sair

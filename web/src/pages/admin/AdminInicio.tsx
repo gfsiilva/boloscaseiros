@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { ArrowRight, Cake, Check, Clock, ShoppingBag } from 'lucide-react'
+import { ArrowRight, CalendarDays, Cake, Check, Clock, ShoppingBag } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 
 type Status = 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'expired'
@@ -34,16 +34,18 @@ const rotuloStatus: Record<Status, string> = {
 }
 
 const corStatus: Record<Status, string> = {
-  pending: 'bg-[#fde2da] text-[#8f5a30]',
+  pending: 'bg-[#fdeeee] text-[#bf5068]',
   confirmed: 'bg-[#e4ead9] text-[#5a6a4a]',
   completed: 'bg-[#788668] text-white',
-  cancelled: 'bg-[#f3d9d7] text-[#bf5068]',
-  expired: 'bg-[#e9dccb] text-[#7a5f52]',
+  cancelled: 'bg-[#f3d9d7] text-[#4b3027]',
+  expired: 'bg-muted text-muted-foreground',
 }
 
 const diasSemana = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'S\u00e1b', 'Dom']
 
-const caixaClasse = 'rounded-2xl border border-[#eadfce] bg-[#fffaf3] p-4'
+const caixaClasse = 'min-w-0 rounded-2xl border border-[#f3d9d7] bg-white p-4 shadow-sm'
+
+const colunas = 'md:grid-cols-[72px_minmax(0,1fr)_56px_52px_88px_100px]'
 
 function brl(centavos: number) {
   return (centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -89,6 +91,10 @@ function qtd(p: Pedido) {
   return (p.items ?? []).reduce((s, i) => s + i.quantity, 0)
 }
 
+function plural(n: number, um: string, varios: string) {
+  return `${n} ${n === 1 ? um : varios}`
+}
+
 function Chip({ status }: { status: Status }) {
   return (
     <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${corStatus[status]}`}>
@@ -103,17 +109,22 @@ function Metrica({
   detalhe,
   to,
   icone,
+  fundo,
 }: {
   titulo: string
   valor: string
   detalhe: string
   to: string
   icone: React.ReactNode
+  fundo: string
 }) {
   return (
-    <Link to={to} className={caixaClasse + ' block transition-colors hover:bg-[#fdf3e4]'}>
+    <Link
+      to={to}
+      className={'block rounded-2xl border border-[#f3d9d7] p-4 shadow-sm hover:shadow ' + fundo}
+    >
       <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-        <span className="text-[#b77a48]">{icone}</span>
+        <span className="rounded-full bg-white p-2 text-[#bf5068]">{icone}</span>
         {titulo}
       </div>
       <p
@@ -141,23 +152,33 @@ function Painel({
   className?: string
 }) {
   return (
-    <section className={caixaClasse + ' ' + (className ?? '')}>
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2
-          className="text-lg font-semibold text-[#4b3027]"
-          style={{ fontFamily: 'var(--font-display)' }}
-        >
-          {titulo}
-        </h2>
-        {to && (
-          <Link to={to} className="flex items-center gap-1 text-xs font-medium text-[#b77a48]">
-            {rotuloLink}
-            <ArrowRight className="size-3.5" />
-          </Link>
-        )}
-      </div>
+    <section className={caixaClasse + ' flex flex-col ' + (className ?? '')}>
+      <h2
+        className="mb-3 text-lg font-semibold text-[#4b3027]"
+        style={{ fontFamily: 'var(--font-display)' }}
+      >
+        {titulo}
+      </h2>
       {children}
+      {to && (
+        <Link
+          to={to}
+          className="mt-auto flex items-center justify-end gap-1 pt-3 text-xs font-medium text-[#bf5068]"
+        >
+          {rotuloLink}
+          <ArrowRight className="size-3.5" />
+        </Link>
+      )}
     </section>
+  )
+}
+
+function ValorCaixa({ rotulo, valor, cor }: { rotulo: string; valor: string; cor: string }) {
+  return (
+    <div>
+      <p className="text-xs text-muted-foreground">{rotulo}</p>
+      <p className={'text-xl font-semibold ' + cor}>{valor}</p>
+    </div>
   )
 }
 
@@ -180,7 +201,7 @@ export default function AdminInicio() {
         p_statuses: null,
         p_from: null,
         p_to: null,
-        p_limit: 500,
+        p_limit: 200,
       }),
       supabase.rpc('admin_cash_summary', { p_from: hoje.slice(0, 8) + '01', p_to: hoje }),
     ]).then(([ped, cx]) => {
@@ -218,6 +239,7 @@ export default function AdminInicio() {
   const confirmados = todos.filter((p) => p.status === 'confirmed')
   const deHoje = todos.filter((p) => valido(p) && p.pickup_date === hoje).sort(porRetirada)
   const itensHoje = deHoje.reduce((s, p) => s + qtd(p), 0)
+  const faltaRetirar = deHoje.filter((p) => p.status !== 'completed').length
 
   const dow = new Date(hoje + 'T12:00:00Z').getUTCDay()
   const segunda = somaDias(hoje, -((dow + 6) % 7))
@@ -233,27 +255,34 @@ export default function AdminInicio() {
   const proximas = todos
     .filter((p) => valido(p) && p.status !== 'completed' && p.pickup_date >= hoje)
     .sort(porRetirada)
-    .slice(0, 5)
+    .slice(0, 4)
 
   const chaveRecente = (p: Pedido) => p.created_at ?? p.pickup_date + p.pickup_time
   const recentes = [...todos]
     .sort((a, b) => chaveRecente(b).localeCompare(chaveRecente(a)))
     .slice(0, 5)
 
+  const caixa = resultado.caixa
+
   return (
-    <div className="mx-auto max-w-6xl">
-      <div className="mb-6">
-        <h1
-          className="text-3xl font-semibold text-[#4b3027]"
-          style={{ fontFamily: 'var(--font-display)' }}
-        >
-          {saudacao + '!'}
-        </h1>
-        <p className="text-sm text-muted-foreground">
+    <div className="mx-auto max-w-7xl">
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1
+            className="text-3xl font-semibold text-[#4b3027]"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
+            {saudacao + '!'}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {resultado.pronto && !resultado.erro
+              ? `Hoje: ${plural(itensHoje, 'item', 'itens')} em ${plural(deHoje.length, 'retirada', 'retiradas')}.`
+              : 'Resumo da loja'}
+          </p>
+        </div>
+        <p className="flex items-center gap-2 rounded-lg border border-[#f3d9d7] px-4 py-2 text-sm text-foreground">
+          <CalendarDays className="size-4 text-[#bf5068]" />
           {dataTxt}
-          {resultado.pronto && !resultado.erro
-            ? ` \u00b7 ${deHoje.length} retirada(s) hoje`
-            : ''}
         </p>
       </div>
 
@@ -266,14 +295,15 @@ export default function AdminInicio() {
       )}
 
       {resultado.pronto && !resultado.erro && (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Metrica
               titulo={'Pedidos no m\u00eas'}
               valor={String(doMes.length)}
-              detalhe={'Pela data de retirada, sem cancelados'}
+              detalhe={'Pela data de retirada'}
               to="/admin/pedidos"
               icone={<ShoppingBag className="size-4" />}
+              fundo="bg-white"
             />
             <Metrica
               titulo="Aguardando pagamento"
@@ -281,6 +311,7 @@ export default function AdminInicio() {
               detalhe={'Reserva ainda valendo'}
               to="/admin/pedidos?status=pending"
               icone={<Clock className="size-4" />}
+              fundo="bg-[#fdeeee]"
             />
             <Metrica
               titulo="Confirmados"
@@ -288,95 +319,100 @@ export default function AdminInicio() {
               detalhe={'Sinal pago, esperando retirada'}
               to="/admin/pedidos?status=confirmed"
               icone={<Check className="size-4" />}
+              fundo="bg-[#f1f4ec]"
             />
             <Metrica
               titulo={'Produ\u00e7\u00e3o de hoje'}
-              valor={`${itensHoje} ${itensHoje === 1 ? 'item' : 'itens'}`}
+              valor={plural(itensHoje, 'item', 'itens')}
               detalhe={'Pedidos com retirada hoje'}
               to="/admin/agenda"
               icone={<Cake className="size-4" />}
+              fundo="bg-[#fdeeee]"
             />
           </div>
 
-          <Painel
-            titulo={'Caixa do m\u00eas'}
-            to="/admin/despesas"
-            rotuloLink={'Ver despesas'}
-          >
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div>
-                <p className="text-xs text-muted-foreground">Recebido</p>
-                <p className="text-xl font-semibold text-[#4b3027]">
-                  {resultado.caixa ? brl(resultado.caixa.received_cents) : '-'}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">{'Sa\u00eddas'}</p>
-                <p className="text-xl font-semibold text-[#4b3027]">
-                  {resultado.caixa ? brl(resultado.caixa.expenses_cents) : '-'}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Resultado</p>
-                <p
-                  className={
-                    'text-xl font-semibold ' +
-                    (resultado.caixa && resultado.caixa.result_cents < 0
-                      ? 'text-destructive'
-                      : 'text-[#5a6a4a]')
-                  }
-                >
-                  {resultado.caixa ? brl(resultado.caixa.result_cents) : '-'}
-                </p>
-              </div>
+          <section className={caixaClasse}>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h2
+                className="text-lg font-semibold text-[#4b3027]"
+                style={{ fontFamily: 'var(--font-display)' }}
+              >
+                {'Caixa do m\u00eas'}
+              </h2>
+              <Link
+                to="/admin/despesas"
+                className="flex items-center gap-1 text-xs font-medium text-[#bf5068]"
+              >
+                Ver despesas
+                <ArrowRight className="size-3.5" />
+              </Link>
             </div>
-          </Painel>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <ValorCaixa
+                rotulo="Recebido"
+                valor={caixa ? brl(caixa.received_cents) : '-'}
+                cor="text-[#4b3027]"
+              />
+              <ValorCaixa
+                rotulo={'Sa\u00eddas'}
+                valor={caixa ? brl(caixa.expenses_cents) : '-'}
+                cor="text-[#4b3027]"
+              />
+              <ValorCaixa
+                rotulo="Resultado"
+                valor={caixa ? brl(caixa.result_cents) : '-'}
+                cor={caixa && caixa.result_cents < 0 ? 'text-destructive' : 'text-[#5a6a4a]'}
+              />
+            </div>
+          </section>
 
-          <div className="grid gap-5 xl:grid-cols-3">
+          <div className="grid gap-4 xl:grid-cols-3">
             <Painel titulo={'Produ\u00e7\u00e3o da semana'}>
               <p className="mb-3 text-xs text-muted-foreground">
                 {'Itens por dia de retirada'}
               </p>
-              <div className="flex h-44 items-end gap-2">
+              <div className="flex h-48 items-end gap-2">
                 {semana.map((d) => (
-                  <div key={d.data} className="flex h-full flex-1 flex-col justify-end">
-                    <p className="mb-1 text-center text-xs font-medium text-[#4b3027]">
-                      {d.total}
-                    </p>
-                    <div
-                      className={
-                        'w-full rounded-t-md ' +
-                        (d.data === hoje ? 'bg-[#b77a48]' : 'bg-[#d9b48f]')
-                      }
-                      style={{
-                        height: d.total > 0 ? `${Math.round((d.total / maxSemana) * 100)}%` : '4px',
-                        opacity: d.total > 0 ? 1 : 0.4,
-                      }}
-                    />
+                  <div key={d.data} className="flex h-full flex-1 flex-col">
+                    <div className="flex min-h-0 flex-1 flex-col justify-end">
+                      <p className="mb-1 text-center text-xs font-medium text-[#4b3027]">
+                        {d.total}
+                      </p>
+                      <div
+                        className={
+                          'w-full shrink rounded-t-md ' +
+                          (d.data === hoje ? 'bg-[#bf5068]' : 'bg-[#e3a3b0]')
+                        }
+                        style={{
+                          height: d.total > 0 ? `${Math.round((d.total / maxSemana) * 85)}%` : '4px',
+                          opacity: d.total > 0 ? 1 : 0.4,
+                        }}
+                      />
+                    </div>
                     <p className="mt-1 text-center text-xs text-muted-foreground">{d.rotulo}</p>
                   </div>
                 ))}
               </div>
             </Painel>
 
-            <Painel titulo={'Produ\u00e7\u00e3o de hoje'} to="/admin/agenda" rotuloLink="Agenda">
+            <Painel titulo={'Produ\u00e7\u00e3o de hoje'} to="/admin/agenda" rotuloLink="Ver agenda">
               {deHoje.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
                   {'Nenhum pedido para retirada hoje.'}
                 </p>
               ) : (
-                <ul className="space-y-3">
+                <ul className="divide-y divide-[#f3d9d7]">
                   {deHoje.map((p) => (
-                    <li key={p.order_id} className="text-sm">
-                      <p className="font-medium text-foreground">
-                        {p.pickup_time.slice(0, 5)} {'\u00b7'} {p.customer_name}
-                      </p>
+                    <li key={p.order_id} className="py-2 text-sm first:pt-0">
                       {(p.items ?? []).map((i, k) => (
-                        <p key={k} className="text-muted-foreground">
+                        <p key={k} className="font-medium text-foreground">
                           {i.quantity}x {i.product_name}
                           {i.flavor_name ? ` (${i.flavor_name})` : ''}
                         </p>
                       ))}
+                      <p className="text-xs text-muted-foreground">
+                        {p.pickup_time.slice(0, 5)} {'\u00b7'} {p.customer_name}
+                      </p>
                     </li>
                   ))}
                 </ul>
@@ -393,15 +429,16 @@ export default function AdminInicio() {
                   {'Nenhuma retirada nos pr\u00f3ximos dias.'}
                 </p>
               ) : (
-                <ul className="space-y-3">
+                <ul className="divide-y divide-[#f3d9d7]">
                   {proximas.map((p) => (
-                    <li key={p.order_id} className="flex items-center justify-between gap-2 text-sm">
-                      <div className="min-w-0">
-                        <p className="truncate font-medium text-foreground">{p.customer_name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {dataBr(p.pickup_date)} {'\u00e0s'} {p.pickup_time.slice(0, 5)}
-                        </p>
-                      </div>
+                    <li key={p.order_id} className="flex items-center gap-3 py-2 text-sm first:pt-0">
+                      <span className="rounded-lg bg-[#fdeeee] px-2 py-1 text-center text-xs font-semibold text-[#4b3027]">
+                        {p.pickup_time.slice(0, 5)}
+                        <span className="block font-normal">{dataBr(p.pickup_date)}</span>
+                      </span>
+                      <span className="min-w-0 flex-1 truncate font-medium text-foreground">
+                        {p.customer_name}
+                      </span>
                       <Chip status={p.status} />
                     </li>
                   ))}
@@ -410,44 +447,86 @@ export default function AdminInicio() {
             </Painel>
           </div>
 
-          <Painel titulo="Pedidos recentes" to="/admin/pedidos" rotuloLink="Ver todos os pedidos">
-            {recentes.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nenhum pedido ainda.</p>
-            ) : (
-              <div>
-                <div className="hidden gap-3 border-b border-[#eadfce] pb-2 text-xs font-medium text-muted-foreground md:grid md:grid-cols-[80px_1fr_90px_70px_110px_110px]">
-                  <span>Pedido</span>
-                  <span>Cliente</span>
-                  <span>Retirada</span>
-                  <span>{'Hor\u00e1rio'}</span>
-                  <span>Valor</span>
-                  <span>Status</span>
-                </div>
-                {recentes.map((p) => (
-                  <Link
-                    key={p.order_id}
-                    to={`/admin/pedidos?status=${p.status}`}
-                    className="grid gap-1 border-b border-[#eadfce] py-3 text-sm last:border-0 md:grid-cols-[80px_1fr_90px_70px_110px_110px] md:items-center md:gap-3"
+          <div className="grid gap-4 xl:grid-cols-3">
+            <Painel
+              titulo="Pedidos recentes"
+              to="/admin/pedidos"
+              rotuloLink="Ver todos os pedidos"
+              className="xl:col-span-2"
+            >
+              {recentes.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Nenhum pedido ainda.</p>
+              ) : (
+                <div>
+                  <div
+                    className={
+                      'hidden gap-3 rounded-lg bg-[#fdeeee] px-3 py-2 text-xs font-medium text-foreground md:grid ' +
+                      colunas
+                    }
                   >
-                    <span className="text-muted-foreground">
-                      #{p.short_code ?? p.order_id.slice(0, 6).toUpperCase()}
-                    </span>
-                    <span className="font-medium text-foreground">{p.customer_name}</span>
-                    <span>{dataBr(p.pickup_date)}</span>
-                    <span>{p.pickup_time.slice(0, 5)}</span>
-                    <span>{p.price_on_request ? 'sob consulta' : brl(p.total_cents)}</span>
-                    <span>
-                      <Chip status={p.status} />
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </Painel>
+                    <span>Pedido</span>
+                    <span>Cliente</span>
+                    <span>Dia</span>
+                    <span>Hora</span>
+                    <span>Valor</span>
+                    <span>Status</span>
+                  </div>
+                  {recentes.map((p) => (
+                    <Link
+                      key={p.order_id}
+                      to={`/admin/pedidos?status=${p.status}`}
+                      className={
+                        'grid gap-1 border-b border-[#f3d9d7] px-3 py-3 text-sm last:border-0 md:items-center md:gap-3 ' +
+                        colunas
+                      }
+                    >
+                      <span className="text-muted-foreground">
+                        #{p.short_code ?? p.order_id.slice(0, 6).toUpperCase()}
+                      </span>
+                      <span className="truncate font-medium text-foreground">
+                        {p.customer_name}
+                      </span>
+                      <span>{dataBr(p.pickup_date)}</span>
+                      <span>{p.pickup_time.slice(0, 5)}</span>
+                      <span>{p.price_on_request ? 'a combinar' : brl(p.total_cents)}</span>
+                      <span>
+                        <Chip status={p.status} />
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </Painel>
 
-          <p className="text-xs text-muted-foreground">
-            {'Os pedidos usam a data de retirada. O caixa usa a data em que o pagamento foi confirmado e as despesas lan\u00e7adas. Capacidade em pontos, \u201cem produ\u00e7\u00e3o\u201d e a foto do cart\u00e3o \u201cHoje na confeitaria\u201d ficam para a pr\u00f3xima etapa.'}
-          </p>
+            <section className="flex flex-col rounded-2xl border border-[#f3d9d7] bg-[#fdeeee] p-5">
+              <h2
+                className="mb-3 text-lg font-semibold text-[#4b3027]"
+                style={{ fontFamily: 'var(--font-display)' }}
+              >
+                Hoje na confeitaria
+              </h2>
+              <ul className="divide-y divide-[#f3d9d7] text-sm text-foreground">
+                <li className="flex items-center gap-3 py-3">
+                  <Cake className="size-4 text-[#bf5068]" />
+                  {plural(itensHoje, 'item', 'itens') + ' para hoje'}
+                </li>
+                <li className="flex items-center gap-3 py-3">
+                  <ShoppingBag className="size-4 text-[#bf5068]" />
+                  {plural(deHoje.length, 'retirada programada', 'retiradas programadas')}
+                </li>
+                <li className="flex items-center gap-3 py-3">
+                  <Clock className="size-4 text-[#bf5068]" />
+                  {plural(faltaRetirar, 'ainda por retirar', 'ainda por retirar')}
+                </li>
+              </ul>
+              <Link
+                to="/admin/pedidos"
+                className="mt-auto rounded-full bg-[#bf5068] px-4 py-2.5 text-center text-sm font-medium text-white"
+              >
+                Ver pedidos
+              </Link>
+            </section>
+          </div>
         </div>
       )}
     </div>
