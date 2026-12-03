@@ -146,7 +146,7 @@ export default function AdminAgenda() {
   }>({ chave: -1, dias: [], erro: null })
 
   const [data, setData] = useState('')
-  const [horarios, setHorarios] = useState('10:00, 11:00')
+  const [horarios, setHorarios] = useState('11:00, 12:00, 13:00, 14:00, 15:00, 16:00, 17:00, 18:00')
   const [erroNovo, setErroNovo] = useState<string | null>(null)
   const [criando, setCriando] = useState(false)
 
@@ -219,8 +219,8 @@ export default function AdminAgenda() {
           <input
             value={horarios}
             onChange={(e) => setHorarios(e.target.value)}
-            placeholder={'Hor\u00e1rios: 10:00, 11:00'}
-            className="w-56 rounded-md border border-border bg-background px-3 py-2 text-sm"
+            placeholder={'Hor\u00e1rios: 11:00, 12:00, 13:00, 14:00, 15:00, 16:00, 17:00, 18:00'}
+            className="w-full max-w-md rounded-md border border-border bg-background px-3 py-2 text-sm"
           />
           <Button onClick={criarDia} disabled={criando}>
             Criar dia
