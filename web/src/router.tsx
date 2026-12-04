@@ -8,7 +8,6 @@ import Agendamento from '@/pages/Agendamento'
 import Dados from '@/pages/Dados'
 import Revisao from '@/pages/Revisao'
 import Confirmacao from '@/pages/Confirmacao'
-import TesteBanco from '@/pages/TesteBanco'
 import NaoEncontrada from '@/pages/NaoEncontrada'
 import AdminGuard from '@/components/admin/AdminGuard'
 import AdminLayout from '@/components/admin/AdminLayout'
@@ -32,7 +31,6 @@ export const router = createBrowserRouter([
       { path: 'dados', element: <Dados /> },
       { path: 'revisao', element: <Revisao /> },
       { path: 'confirmacao', element: <Confirmacao /> },
-      { path: 'teste-banco', element: <TesteBanco /> },
       { path: '*', element: <NaoEncontrada /> },
     ],
   },
