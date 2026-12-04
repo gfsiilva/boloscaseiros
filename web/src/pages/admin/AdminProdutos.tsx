@@ -1,5 +1,16 @@
 import { useEffect, useState } from 'react'
-import { Cake, Crown, EyeOff, ImagePlus, Package, Pencil, Search, Trash2, X } from 'lucide-react'
+import {
+  Cake,
+  Crown,
+  EyeOff,
+  ImagePlus,
+  Package,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { urlDaImagem } from '@/lib/imagens'
 import { Button } from '@/components/ui/button'
@@ -241,11 +252,30 @@ function CartaoProduto({ p, aoEditar }: { p: Produto; aoEditar: () => void }) {
   )
 }
 
-function AbaInformacoes({ p, aoMudar }: { p: Produto; aoMudar: () => void }) {
+function AbaInformacoes({
+  p,
+  aoMudar,
+  aoFechar,
+}: {
+  p: Produto
+  aoMudar: () => void
+  aoFechar: () => void
+}) {
   const [descricao, setDescricao] = useState(p.description ?? '')
   const [preco, setPreco] = useState(reais(p.price_cents))
   const [maximo, setMaximo] = useState(String(p.max_per_order))
   const { ocupado, erro, aviso, executar, setErro } = useAcao(aoMudar)
+
+  async function excluir() {
+    if (!window.confirm(`Excluir "${p.name}"?`)) return
+    const { error } = await supabase.rpc('admin_delete_product', { p_product_id: p.product_id })
+    if (error) {
+      setErro(error.message)
+      return
+    }
+    aoMudar()
+    aoFechar()
+  }
 
   function salvar() {
     const c = centavos(preco)
@@ -320,6 +350,16 @@ function AbaInformacoes({ p, aoMudar }: { p: Produto; aoMudar: () => void }) {
           }
         >
           {p.active ? 'Desativar produto' : 'Ativar produto'}
+        </Button>
+      </div>
+
+      <div className="rounded-xl border border-[#f3d9d7] p-3">
+        <p className="mb-2 text-sm text-muted-foreground">
+          {'Excluir tira o produto do card\u00e1pio e do painel. Pedidos antigos n\u00e3o s\u00e3o afetados.'}
+        </p>
+        <Button variant="outline" disabled={ocupado} onClick={excluir}>
+          <Trash2 className="size-4" />
+          Excluir produto
         </Button>
       </div>
     </div>
@@ -677,6 +717,143 @@ function AbaOpcoes({
   )
 }
 
+function NovoProduto({
+  categorias,
+  aoCriado,
+  aoFechar,
+}: {
+  categorias: Categoria[]
+  aoCriado: (id: string) => void
+  aoFechar: () => void
+}) {
+  const [nome, setNome] = useState('')
+  const [categoria, setCategoria] = useState('')
+  const [preco, setPreco] = useState('')
+  const [sobConsulta, setSobConsulta] = useState(false)
+  const [especial, setEspecial] = useState(false)
+  const [pontos, setPontos] = useState('1')
+  const [ocupado, setOcupado] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+
+  async function criar() {
+    const n = nome.trim()
+    const c = sobConsulta ? 0 : centavos(preco)
+    const pt = inteiro(pontos, 0, 100)
+    if (n.length < 2) return setErro('Informe o nome do produto.')
+    if (!categoria) return setErro('Escolha a categoria.')
+    if (c === null) return setErro('Pre\u00e7o inv\u00e1lido.')
+    if (pt === null) return setErro('A capacidade deve ficar entre 0 e 100 pontos.')
+    setOcupado(true)
+    setErro(null)
+    const { data, error } = await supabase.rpc('admin_create_product', {
+      p_name: n,
+      p_category_id: categoria,
+      p_price_cents: c,
+      p_price_on_request: sobConsulta,
+      p_exclusive_slot: especial,
+      p_production_points: pt,
+    })
+    setOcupado(false)
+    if (error) return setErro(error.message)
+    aoCriado((data as unknown as { product_id: string }).product_id)
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/30">
+      <button type="button" aria-label="Fechar" className="flex-1" onClick={aoFechar} />
+      <aside className="h-full w-full max-w-md overflow-y-auto bg-white p-5 shadow-xl">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-semibold text-[#4b3027]" style={titulos}>
+              Novo produto
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              {'Ele nasce inativo. Depois de criar, coloque foto e prazos e ent\u00e3o ative.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-label="Fechar"
+            onClick={aoFechar}
+            className="rounded-md p-2 hover:bg-[#fdeeee]"
+          >
+            <X className="size-5" />
+          </button>
+        </div>
+        <div className="mt-5 space-y-4">
+          <label className="block">
+            <span className={rotulo}>Nome</span>
+            <input
+              value={nome}
+              onChange={(e) => setNome(e.target.value)}
+              maxLength={120}
+              className={campo}
+            />
+          </label>
+          <label className="block">
+            <span className={rotulo}>Categoria</span>
+            <select
+              value={categoria}
+              onChange={(e) => setCategoria(e.target.value)}
+              className={campo}
+            >
+              <option value="">Escolha...</option>
+              {categorias.map((c) => (
+                <option key={c.category_id} value={c.category_id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className={rotulo}>{'Pre\u00e7o (R$)'}</span>
+            <input
+              value={sobConsulta ? 'Sob consulta' : preco}
+              disabled={sobConsulta}
+              onChange={(e) => setPreco(e.target.value)}
+              inputMode="decimal"
+              className={campo}
+            />
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="accent-[#bf5068]"
+              checked={sobConsulta}
+              onChange={(e) => setSobConsulta(e.target.checked)}
+            />
+            {'Valor a combinar (sob consulta)'}
+          </label>
+          <div>
+            <span className={rotulo}>Tipo do bolo</span>
+            <div className="flex gap-2">
+              <Button variant={especial ? 'outline' : 'default'} onClick={() => setEspecial(false)}>
+                Simples
+              </Button>
+              <Button variant={especial ? 'default' : 'outline'} onClick={() => setEspecial(true)}>
+                Especial
+              </Button>
+            </div>
+          </div>
+          <label className="block">
+            <span className={rotulo}>{'Capacidade (pontos de produ\u00e7\u00e3o)'}</span>
+            <input
+              value={pontos}
+              onChange={(e) => setPontos(e.target.value)}
+              inputMode="numeric"
+              className={campo}
+            />
+          </label>
+          <Button className="w-full" disabled={ocupado} onClick={criar}>
+            {ocupado ? 'Criando...' : 'Criar produto'}
+          </Button>
+          {erro && <p className="text-sm text-destructive">{erro}</p>}
+        </div>
+      </aside>
+    </div>
+  )
+}
+
 const abas = [
   { id: 'info', nome: 'Informa\u00e7\u00f5es' },
   { id: 'detalhes', nome: 'Detalhes' },
@@ -736,7 +913,7 @@ function Editor({
           ))}
         </div>
         <div className={aba === 'info' ? '' : 'hidden'}>
-          <AbaInformacoes p={p} aoMudar={aoMudar} />
+          <AbaInformacoes p={p} aoMudar={aoMudar} aoFechar={aoFechar} />
         </div>
         <div className={aba === 'detalhes' ? '' : 'hidden'}>
           <AbaDetalhes p={p} categorias={categorias} aoMudar={aoMudar} />
@@ -795,6 +972,7 @@ export default function AdminProdutos() {
   const [busca, setBusca] = useState('')
   const [filtro, setFiltro] = useState<Filtro>('todos')
   const [editando, setEditando] = useState<string | null>(null)
+  const [criando, setCriando] = useState(false)
   const [resultado, setResultado] = useState<{
     pronto: boolean
     produtos: Produto[]
@@ -853,12 +1031,22 @@ export default function AdminProdutos() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <h1 className="text-3xl font-semibold text-[#4b3027]" style={titulos}>
-        Produtos
-      </h1>
-      <p className="mb-5 text-sm text-muted-foreground">
-        {'Gerencie o card\u00e1pio da confeitaria.'}
-      </p>
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-semibold text-[#4b3027]" style={titulos}>
+            Produtos
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {'Gerencie o card\u00e1pio da confeitaria.'}
+          </p>
+        </div>
+        {resultado.pronto && !resultado.erro && (
+          <Button onClick={() => setCriando(true)}>
+            <Plus className="size-4" />
+            Novo produto
+          </Button>
+        )}
+      </div>
 
       {!resultado.pronto && <p className="text-sm text-muted-foreground">Carregando...</p>}
       {resultado.erro && (
@@ -955,6 +1143,18 @@ export default function AdminProdutos() {
           categorias={resultado.categorias}
           aoMudar={mudou}
           aoFechar={() => setEditando(null)}
+        />
+      )}
+
+      {criando && (
+        <NovoProduto
+          categorias={resultado.categorias}
+          aoFechar={() => setCriando(false)}
+          aoCriado={(id) => {
+            setCriando(false)
+            mudou()
+            setEditando(id)
+          }}
         />
       )}
     </div>
