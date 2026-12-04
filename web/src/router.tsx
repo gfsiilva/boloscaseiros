@@ -18,6 +18,7 @@ import AdminAgenda from '@/pages/admin/AdminAgenda'
 import AdminProdutos from '@/pages/admin/AdminProdutos'
 import AdminFinanceiro from '@/pages/admin/AdminFinanceiro'
 import Privacidade from '@/pages/Privacidade'
+import AdminRelatorio from '@/pages/admin/AdminRelatorio'
 
 export const router = createBrowserRouter([
   {
@@ -48,6 +49,7 @@ export const router = createBrowserRouter([
           { path: 'pedidos', element: <AdminPedidos /> },
           { path: 'agenda', element: <AdminAgenda /> },
           { path: 'produtos', element: <AdminProdutos /> },
+          { path: 'relatorio', element: <AdminRelatorio /> },
           { path: 'financeiro', element: <AdminFinanceiro /> },
           { path: 'despesas', element: <Navigate to="/admin/financeiro" replace /> },
         ],

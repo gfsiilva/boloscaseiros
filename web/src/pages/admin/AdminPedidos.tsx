@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import {
   Cake,
   Calendar,
@@ -609,6 +609,9 @@ export default function AdminPedidos() {
       <p className="mb-5 text-sm text-muted-foreground">
         {'Gerencie todas as encomendas da confeitaria.'}
       </p>
+            <Link to="/admin/relatorio" className="mb-4 inline-block text-sm font-semibold underline">
+        Relatório semanal (PDF)
+      </Link>
 
       <div className="relative">
         <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
