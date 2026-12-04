@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
+import LimpezaContatos from '@/components/admin/LimpezaContatos'
 import { supabase } from '@/lib/supabase'
 import { Button } from '@/components/ui/button'
 
@@ -96,7 +97,7 @@ function Folha({ pedidos, de, ate }: { pedidos: Pedido[]; de: string; ate: strin
               <td className="py-1 pr-2">
                 {p.customer_name}
                 <br />
-                {p.customer_phone}
+                {p.customer_phone.startsWith('removido-') ? 'Contato apagado' : p.customer_phone}
               </td>
               <td className="py-1 pr-2">
                 <strong>{'#' + (p.short_code ?? p.order_id.slice(0, 6).toUpperCase())}</strong>
@@ -222,6 +223,8 @@ export default function AdminRelatorio() {
           )}
         </>
       )}
+
+      <LimpezaContatos />
     </div>
   )
 }

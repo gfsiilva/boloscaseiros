@@ -116,6 +116,10 @@ function codigo(p: Pedido) {
   return p.short_code ?? p.order_id.slice(0, 6).toUpperCase()
 }
 
+function telefoneVisivel(telefone: string) {
+  return telefone.startsWith('removido-') ? 'Contato apagado' : telefone
+}
+
 function linkWhatsapp(telefone: string) {
   const digitos = telefone.replace(/\D/g, '')
   const completo = digitos.startsWith('55') && digitos.length >= 12 ? digitos : '55' + digitos
@@ -206,7 +210,7 @@ function LinhaPedido({ p, aoAbrir }: { p: Pedido; aoAbrir: () => void }) {
         <p className="font-medium text-[#4b3027]">{p.customer_name}</p>
         <p className="flex items-center gap-1 text-xs text-muted-foreground">
           <MessageCircle className="size-3 text-[#788668]" />
-          {p.customer_phone}
+          {telefoneVisivel(p.customer_phone)}
         </p>
       </div>
       <div className="flex gap-3 text-sm text-[#4b3027] lg:block lg:space-y-1">
@@ -350,12 +354,12 @@ function PainelPedido({
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="font-medium text-[#4b3027]">{p.customer_name}</p>
-                <p className="text-sm text-muted-foreground">{p.customer_phone}</p>
+                <p className="text-sm text-muted-foreground">{telefoneVisivel(p.customer_phone)}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {'Pedido feito em ' + dataHora(p.created_at)}
                 </p>
               </div>
-              <div className="flex gap-2">
+              <div className={p.customer_phone.startsWith('removido-') ? 'hidden' : 'flex gap-2'}>
                 <a
                   href={linkWhatsapp(p.customer_phone)}
                   target="_blank"

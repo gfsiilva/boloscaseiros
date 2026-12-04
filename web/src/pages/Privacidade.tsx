@@ -17,6 +17,11 @@ const secoes = [
       'Os dados ficam em serviços de hospedagem e banco de dados contratados para o site. No painel, só os administradores autorizados têm acesso. A conversa e o pagamento por Pix acontecem fora do site, pelo WhatsApp e pelo seu banco.',
   },
   {
+    titulo: 'Por quanto tempo guardamos',
+    texto:
+      'Nome, telefone e observações são apagados do sistema do site depois de 30 dias da última retirada, quando a loja faz a limpeza periódica. Antes disso, a loja salva um relatório dos pedidos, com nome e telefone, para consultar o histórico se houver algum problema.',
+  },
+  {
     titulo: 'Seus direitos',
     texto:
       'Você pode pedir para ver, corrigir ou apagar seus dados chamando a loja no WhatsApp. Algumas informações podem precisar ser mantidas por obrigação legal.',
