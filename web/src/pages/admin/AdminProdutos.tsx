@@ -34,6 +34,9 @@ type Produto = {
   addon_ids: string[]
   image_path: string | null
   category_id: string | null
+  is_ready_made: boolean
+  product_group: string | null
+  slot_weight: number
 }
 type Adicional = {
   addon_id: string
@@ -46,6 +49,20 @@ type Categoria = { category_id: string; name: string }
 type Extras = {
   products: { product_id: string; image_path: string | null; category_id: string | null }[]
   categories: Categoria[]
+}
+type CategoriaAdmin = {
+  id: string
+  name: string
+  description: string | null
+  active: boolean
+  sort_order: number
+  products: number
+}
+type Avancado = {
+  product_id: string
+  is_ready_made: boolean
+  product_group: string | null
+  slot_weight: number
 }
 type Filtro = 'todos' | 'simples' | 'especiais' | 'inativos'
 
@@ -115,6 +132,16 @@ async function reduzirFoto(arquivo: File): Promise<Blob> {
       0.85,
     )
   })
+}
+
+function nomeDoGrupo(txt: string) {
+  return txt
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
 }
 
 function nomeDoArquivo(nome: string, tipo: string) {
@@ -562,6 +589,87 @@ function AbaFoto({ p, aoMudar }: { p: Produto; aoMudar: () => void }) {
   )
 }
 
+function AbaAvancado({
+  p,
+  grupos,
+  aoMudar,
+}: {
+  p: Produto
+  grupos: string[]
+  aoMudar: () => void
+}) {
+  const [pronta, setPronta] = useState(p.is_ready_made)
+  const [grupo, setGrupo] = useState(p.product_group ?? '')
+  const [vaga, setVaga] = useState(String(p.slot_weight))
+  const { ocupado, erro, aviso, executar, setErro } = useAcao(aoMudar)
+
+  function salvar() {
+    const v = inteiro(vaga, 0, 100)
+    if (v === null) {
+      setErro('O peso da vaga deve ficar entre 0 e 100.')
+      return
+    }
+    executar('admin_update_product_advanced', {
+      p_product_id: p.product_id,
+      p_is_ready_made: pronta,
+      p_product_group: nomeDoGrupo(grupo),
+      p_slot_weight: v,
+    })
+  }
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <span className={rotulo}>Pronta entrega</span>
+        <div className="flex gap-2">
+          <Button variant={pronta ? 'default' : 'outline'} onClick={() => setPronta(true)}>
+            {'Sim'}
+          </Button>
+          <Button variant={pronta ? 'outline' : 'default'} onClick={() => setPronta(false)}>
+            {'N\u00e3o, sob encomenda'}
+          </Button>
+        </div>
+      </div>
+      <label className="block">
+        <span className={rotulo}>Grupo de tamanhos</span>
+        <input
+          value={grupo}
+          onChange={(e) => setGrupo(e.target.value)}
+          list="grupos-produto"
+          maxLength={60}
+          placeholder="Ex.: bolo-de-forma"
+          className={campo}
+        />
+        <datalist id="grupos-produto">
+          {grupos.map((g) => (
+            <option key={g} value={g} />
+          ))}
+        </datalist>
+        <span className="mt-1 block text-xs text-muted-foreground">
+          {'Produtos com o mesmo grupo aparecem juntos, como tamanhos do mesmo bolo. Deixe vazio para ficar sozinho.'}
+        </span>
+      </label>
+      <label className="block">
+        <span className={rotulo}>Peso da vaga</span>
+        <input
+          value={vaga}
+          onChange={(e) => setVaga(e.target.value)}
+          inputMode="numeric"
+          className={campo}
+        />
+        <span className="mt-1 block text-xs text-muted-foreground">
+          {'Maior que 0: o produto ocupa vaga e segue a regra da manh\u00e3 (pedir at\u00e9 as 19h da v\u00e9spera). 0: n\u00e3o ocupa vaga.'}
+        </span>
+      </label>
+      <Button className="w-full" disabled={ocupado} onClick={salvar}>
+        {'Salvar avan\u00e7ado'}
+      </Button>
+      {erro && <p className="text-sm text-destructive">{erro}</p>}
+      {aviso && <p className="text-sm text-[#5a6a4a]">{aviso}</p>}
+    </div>
+  )
+}
+
 function AbaProducao({ p, aoMudar }: { p: Produto; aoMudar: () => void }) {
   const [emDias, setEmDias] = useState(p.lead_days !== null)
   const [dias, setDias] = useState(String(p.lead_days ?? 1))
@@ -859,6 +967,7 @@ const abas = [
   { id: 'detalhes', nome: 'Detalhes' },
   { id: 'foto', nome: 'Foto' },
   { id: 'producao', nome: 'Produ\u00e7\u00e3o' },
+  { id: 'avancado', nome: 'Avan\u00e7ado' },
   { id: 'opcoes', nome: 'Op\u00e7\u00f5es' },
 ] as const
 
@@ -866,12 +975,14 @@ function Editor({
   p,
   adicionais,
   categorias,
+  grupos,
   aoMudar,
   aoFechar,
 }: {
   p: Produto
   adicionais: Adicional[]
   categorias: Categoria[]
+  grupos: string[]
   aoMudar: () => void
   aoFechar: () => void
 }) {
@@ -924,6 +1035,9 @@ function Editor({
         <div className={aba === 'producao' ? '' : 'hidden'}>
           <AbaProducao p={p} aoMudar={aoMudar} />
         </div>
+        <div className={aba === 'avancado' ? '' : 'hidden'}>
+          <AbaAvancado p={p} grupos={grupos} aoMudar={aoMudar} />
+        </div>
         <div className={aba === 'opcoes' ? '' : 'hidden'}>
           <AbaOpcoes p={p} adicionais={adicionais} aoMudar={aoMudar} />
         </div>
@@ -967,6 +1081,147 @@ function AdicionalLinha({ a, aoMudar }: { a: Adicional; aoMudar: () => void }) {
   )
 }
 
+function CategoriaLinha({ c, aoMudar }: { c: CategoriaAdmin; aoMudar: () => void }) {
+  const [nome, setNome] = useState(c.name)
+  const [desc, setDesc] = useState(c.description ?? '')
+  const [ordem, setOrdem] = useState(String(c.sort_order))
+  const { ocupado, erro, aviso, executar, setErro } = useAcao(aoMudar)
+
+  function salvar() {
+    const o = inteiro(ordem, 0, 1000)
+    if (nome.trim().length < 2) {
+      setErro('Informe o nome da categoria.')
+      return
+    }
+    if (o === null) {
+      setErro('A ordem deve ficar entre 0 e 1000.')
+      return
+    }
+    executar('admin_save_category', {
+      p_category_id: c.id,
+      p_name: nome.trim(),
+      p_description: desc.trim(),
+      p_sort_order: o,
+    })
+  }
+
+  return (
+    <div className={'rounded-xl border border-[#f3d9d7] bg-white p-3 ' + (c.active ? '' : 'opacity-70')}>
+      <div className="grid gap-2 sm:grid-cols-[1fr_1.5fr_5rem]">
+        <input
+          value={nome}
+          onChange={(e) => setNome(e.target.value)}
+          maxLength={60}
+          aria-label="Nome da categoria"
+          className={campo}
+        />
+        <input
+          value={desc}
+          onChange={(e) => setDesc(e.target.value)}
+          maxLength={300}
+          placeholder={'Descri\u00e7\u00e3o (aparece no card\u00e1pio)'}
+          aria-label={'Descri\u00e7\u00e3o'}
+          className={campo}
+        />
+        <input
+          value={ordem}
+          onChange={(e) => setOrdem(e.target.value)}
+          inputMode="numeric"
+          aria-label="Ordem"
+          className={campo}
+        />
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Button disabled={ocupado} onClick={salvar}>
+          Salvar
+        </Button>
+        <Button
+          variant="outline"
+          disabled={ocupado}
+          onClick={() => executar('admin_save_category', { p_category_id: c.id, p_active: !c.active })}
+        >
+          {c.active ? 'Desligar' : 'Ligar'}
+        </Button>
+        <span className="text-xs text-muted-foreground">
+          {`${c.products} produto(s) \u00b7 ${c.active ? 'vis\u00edvel' : 'escondida'}`}
+        </span>
+      </div>
+      {erro && <p className="mt-2 text-sm text-destructive">{erro}</p>}
+      {aviso && <p className="mt-2 text-sm text-[#5a6a4a]">{aviso}</p>}
+    </div>
+  )
+}
+
+function NovaCategoria({ aoMudar }: { aoMudar: () => void }) {
+  const [nome, setNome] = useState('')
+  const [desc, setDesc] = useState('')
+  const { ocupado, erro, executar, setErro } = useAcao(() => {
+    setNome('')
+    setDesc('')
+    aoMudar()
+  })
+
+  function criar() {
+    if (nome.trim().length < 2) {
+      setErro('Informe o nome da categoria.')
+      return
+    }
+    executar('admin_save_category', { p_name: nome.trim(), p_description: desc.trim() })
+  }
+
+  return (
+    <div className="rounded-xl border border-dashed border-[#bf5068]/50 bg-[#fdeeee] p-3">
+      <p className="mb-2 text-sm font-medium text-[#4b3027]">Nova categoria</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <input
+          value={nome}
+          onChange={(e) => setNome(e.target.value)}
+          maxLength={60}
+          placeholder="Nome"
+          className={campo}
+        />
+        <input
+          value={desc}
+          onChange={(e) => setDesc(e.target.value)}
+          maxLength={300}
+          placeholder={'Descri\u00e7\u00e3o (opcional)'}
+          className={campo}
+        />
+      </div>
+      <Button className="mt-2" disabled={ocupado} onClick={criar}>
+        <Plus className="size-4" />
+        Criar categoria
+      </Button>
+      {erro && <p className="mt-2 text-sm text-destructive">{erro}</p>}
+    </div>
+  )
+}
+
+function SecaoCategorias({
+  categorias,
+  aoMudar,
+}: {
+  categorias: CategoriaAdmin[]
+  aoMudar: () => void
+}) {
+  return (
+    <>
+      <h2 className="mb-1 mt-10 text-xl font-semibold text-[#4b3027]" style={titulos}>
+        Categorias
+      </h2>
+      <p className="mb-3 text-xs text-muted-foreground">
+        {'A ordem menor aparece primeiro no card\u00e1pio. Categoria desligada deixa de aparecer.'}
+      </p>
+      <div className="space-y-2">
+        {categorias.map((c) => (
+          <CategoriaLinha key={c.id + '-' + c.name + c.sort_order + c.active} c={c} aoMudar={aoMudar} />
+        ))}
+        <NovaCategoria aoMudar={aoMudar} />
+      </div>
+    </>
+  )
+}
+
 export default function AdminProdutos() {
   const [recarga, setRecarga] = useState(0)
   const [busca, setBusca] = useState('')
@@ -978,8 +1233,9 @@ export default function AdminProdutos() {
     produtos: Produto[]
     adicionais: Adicional[]
     categorias: Categoria[]
+    categoriasAdmin: CategoriaAdmin[]
     erro: string | null
-  }>({ pronto: false, produtos: [], adicionais: [], categorias: [], erro: null })
+  }>({ pronto: false, produtos: [], adicionais: [], categorias: [], categoriasAdmin: [], erro: null })
 
   useEffect(() => {
     let ativo = true
@@ -987,21 +1243,39 @@ export default function AdminProdutos() {
       supabase.rpc('admin_list_products'),
       supabase.rpc('admin_list_addons'),
       supabase.rpc('admin_get_product_extras'),
-    ]).then(([prod, add, ext]) => {
+      supabase.rpc('admin_get_product_advanced'),
+      supabase.rpc('admin_list_categories'),
+    ]).then(([prod, add, ext, adv, cats]) => {
       if (!ativo) return
       const extras = (ext.data ?? { products: [], categories: [] }) as unknown as Extras
       const porId = new Map((extras.products ?? []).map((x) => [x.product_id, x]))
       const lista = Array.isArray(prod.data) ? (prod.data as unknown as Produto[]) : []
+      const avancado = new Map(
+        (Array.isArray(adv.data) ? (adv.data as unknown as Avancado[]) : []).map((x) => [
+          x.product_id,
+          x,
+        ]),
+      )
       setResultado({
         pronto: true,
         produtos: lista.map((p) => ({
           ...p,
           image_path: porId.get(p.product_id)?.image_path ?? null,
           category_id: porId.get(p.product_id)?.category_id ?? null,
+          is_ready_made: avancado.get(p.product_id)?.is_ready_made ?? false,
+          product_group: avancado.get(p.product_id)?.product_group ?? null,
+          slot_weight: avancado.get(p.product_id)?.slot_weight ?? 0,
         })),
         adicionais: Array.isArray(add.data) ? (add.data as unknown as Adicional[]) : [],
         categorias: extras.categories ?? [],
-        erro: prod.error?.message ?? add.error?.message ?? ext.error?.message ?? null,
+        categoriasAdmin: Array.isArray(cats.data) ? (cats.data as unknown as CategoriaAdmin[]) : [],
+        erro:
+          prod.error?.message ??
+          add.error?.message ??
+          ext.error?.message ??
+          adv.error?.message ??
+          cats.error?.message ??
+          null,
       })
     })
     return () => {
@@ -1028,6 +1302,9 @@ export default function AdminProdutos() {
     p.name.toLocaleLowerCase('pt-BR').includes(termo),
   )
   const selecionado = todos.find((p) => p.product_id === editando)
+  const gruposProduto = [
+    ...new Set(todos.map((p) => p.product_group).filter((g): g is string => !!g)),
+  ].sort()
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -1124,6 +1401,8 @@ export default function AdminProdutos() {
             </div>
           )}
 
+          <SecaoCategorias categorias={resultado.categoriasAdmin} aoMudar={mudou} />
+
           <h2 className="mb-3 mt-10 text-xl font-semibold text-[#4b3027]" style={titulos}>
             Adicionais
           </h2>
@@ -1141,6 +1420,7 @@ export default function AdminProdutos() {
           p={selecionado}
           adicionais={resultado.adicionais}
           categorias={resultado.categorias}
+          grupos={gruposProduto}
           aoMudar={mudou}
           aoFechar={() => setEditando(null)}
         />
