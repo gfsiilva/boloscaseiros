@@ -106,6 +106,19 @@ export default function Dados() {
             </p>
           )}
         </div>
+
+        <p className="text-sm text-marrom-suave">
+          Saiba como cuidamos dos seus dados na{' '}
+          <a
+            href="/privacidade"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold underline"
+          >
+            página de privacidade
+          </a>
+          .
+        </p>
       </div>
 
       <aside className="rounded-2xl border border-border bg-muted p-5 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:sticky lg:top-6 lg:self-start">

@@ -17,6 +17,7 @@ import AdminPedidos from '@/pages/admin/AdminPedidos'
 import AdminAgenda from '@/pages/admin/AdminAgenda'
 import AdminProdutos from '@/pages/admin/AdminProdutos'
 import AdminFinanceiro from '@/pages/admin/AdminFinanceiro'
+import Privacidade from '@/pages/Privacidade'
 
 export const router = createBrowserRouter([
   {
@@ -24,6 +25,7 @@ export const router = createBrowserRouter([
     element: <SiteLayout />,
     children: [
       { index: true, element: <Home /> },
+      { path: 'privacidade', element: <Privacidade /> },
       { path: 'cardapio', element: <Cardapio /> },
       { path: 'produto/:id', element: <Produto /> },
       { path: 'carrinho', element: <Carrinho /> },
@@ -31,7 +33,7 @@ export const router = createBrowserRouter([
       { path: 'dados', element: <Dados /> },
       { path: 'revisao', element: <Revisao /> },
       { path: 'confirmacao', element: <Confirmacao /> },
-      { path: '*', element: <NaoEncontrada /> },
+      { path: '*', element: <NaoEncontrada /> },      
     ],
   },
   { path: '/admin/login', element: <AdminLogin /> },
