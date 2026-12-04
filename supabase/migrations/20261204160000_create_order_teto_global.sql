@@ -1,0 +1,358 @@
+CREATE OR REPLACE FUNCTION public.create_order(p_name text, p_phone text, p_pickup_slot_id uuid, p_items jsonb, p_notes text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_name text := btrim(coalesce(p_name, ''));
+  v_phone text := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g');
+  v_hold_hours integer;
+  v_max_pending integer;
+  v_max_total integer;
+  v_slot record;
+  v_item record;
+  v_stock record;
+  v_line record;
+  v_stock_left integer;
+  v_product_ids uuid[] := '{}';
+  v_lines jsonb := '[]'::jsonb;
+  v_unit integer;
+  v_total integer := 0;
+  v_points integer := 0;
+  v_pickup_at timestamptz;
+  v_earliest timestamptz;
+  v_customer_id uuid;
+  v_pending integer;
+  v_available integer;
+  v_order_id uuid;
+  v_order_item_id uuid;
+  v_expires timestamptz;
+  v_addon_count integer;
+  v_addon_sum integer;
+  v_addon_json jsonb;
+  v_slot_problem text;
+  v_express_at timestamptz;
+  v_is_express boolean := false;
+  v_custom_count integer := 0;
+  v_other_count integer := 0;
+begin
+  -- 1. nome e telefone
+  if length(v_name) < 2 or length(v_name) > 100 then
+    raise exception 'Informe seu nome.';
+  end if;
+
+  if length(v_phone) >= 12 and left(v_phone, 2) = '55' then
+    v_phone := substr(v_phone, 3);
+  end if;
+
+  if length(v_phone) not in (10, 11) then
+    raise exception 'Informe um telefone valido com DDD.';
+  end if;
+
+  if length(coalesce(p_notes, '')) > 500 then
+    raise exception 'As observacoes passaram de 500 caracteres.';
+  end if;
+
+  -- 2. carrinho
+  if p_items is null or jsonb_typeof(p_items) <> 'array' then
+    raise exception 'O carrinho esta invalido.';
+  end if;
+
+  if jsonb_array_length(p_items) = 0 or jsonb_array_length(p_items) > 30 then
+    raise exception 'O carrinho esta vazio ou grande demais.';
+  end if;
+
+  if exists (
+    select 1
+      from jsonb_array_elements(p_items) e
+     where (e->>'product_id') is null
+        or coalesce((e->>'quantity')::integer, 0) < 1
+  ) then
+    raise exception 'Cada item precisa de produto e quantidade maior que zero.';
+  end if;
+
+  -- addon_ids, quando existe, precisa ser uma lista (ou null)
+  if exists (
+    select 1
+      from jsonb_array_elements(p_items) e
+     where jsonb_typeof(e->'addon_ids') not in ('array', 'null')
+  ) then
+    raise exception 'Os adicionais do carrinho estao invalidos.';
+  end if;
+
+  -- 3. regras da loja
+  select reservation_hold_hours, max_pending_orders_per_phone, max_pending_orders_total
+    into v_hold_hours, v_max_pending, v_max_total
+    from public.business_settings
+   limit 1;
+
+  if not found then
+    raise exception 'Configuracao da loja ausente.';
+  end if;
+
+  -- 4. horario e dia
+  select s.active as slot_active, s.slot_time, d.id as day_id, d.production_date, d.is_open
+    into v_slot
+    from public.pickup_slots s
+    join public.production_days d on d.id = s.production_day_id
+   where s.id = p_pickup_slot_id;
+
+  if not found then
+    raise exception 'Esse horario de retirada nao existe.';
+  end if;
+
+  if not v_slot.slot_active or not v_slot.is_open then
+    raise exception 'Esse horario de retirada nao esta disponivel.';
+  end if;
+
+  -- 4b. bolo personalizado (valor a combinar) so vai sozinho no pedido
+  select count(*) filter (where p.price_on_request)::integer,
+         count(*) filter (where not coalesce(p.price_on_request, false))::integer
+    into v_custom_count, v_other_count
+    from (
+      select distinct (e->>'product_id')::uuid as pid
+        from jsonb_array_elements(p_items) e
+    ) i
+    left join public.products p on p.id = i.pid;
+
+  if v_custom_count > 0 and v_other_count > 0 then
+    raise exception 'O bolo personalizado precisa ser pedido sozinho, sem outros bolos.';
+  end if;
+
+  -- 5. produtos, sabores e adicionais: preco, pontos e limites vem do banco
+  for v_item in
+    select i.product_id, i.flavor_id, i.addon_ids, i.qty,
+           sum(i.qty) over (partition by i.product_id)::integer as product_qty,
+           p.id as found_id, p.name, p.price_cents, p.production_points,
+           p.max_per_order, p.active, p.deleted_at, p.is_ready_made, p.price_on_request,
+           f.id as found_flavor_id, f.name as flavor_name,
+           f.price_cents as flavor_price, f.active as flavor_active,
+           f.product_id as flavor_product_id,
+           exists (
+             select 1 from public.product_flavors x
+              where x.product_id = i.product_id and x.active
+           ) as has_flavors
+      from (
+        select x.product_id, x.flavor_id, x.addon_ids,
+               sum(x.qty)::integer as qty
+          from (
+            select (e->>'product_id')::uuid as product_id,
+                   nullif(e->>'flavor_id', '')::uuid as flavor_id,
+                   coalesce(
+                     (select array_agg(t.v::uuid order by t.v::uuid)
+                        from jsonb_array_elements_text(
+                               case when jsonb_typeof(e->'addon_ids') = 'array'
+                                    then e->'addon_ids' else '[]'::jsonb end
+                             ) as t(v)),
+                     '{}'::uuid[]
+                   ) as addon_ids,
+                   (e->>'quantity')::integer as qty
+              from jsonb_array_elements(p_items) e
+          ) x
+         group by x.product_id, x.flavor_id, x.addon_ids
+      ) i
+      left join public.products p on p.id = i.product_id
+      left join public.product_flavors f on f.id = i.flavor_id
+  loop
+    if v_item.found_id is null or not v_item.active or v_item.deleted_at is not null then
+      raise exception 'Um dos produtos nao esta mais disponivel.';
+    end if;
+
+    if v_item.product_qty > v_item.max_per_order then
+      raise exception 'Quantidade acima do maximo por pedido para %.', v_item.name;
+    end if;
+
+    if v_item.has_flavors and v_item.flavor_id is null then
+      raise exception 'Escolha o sabor de %.', v_item.name;
+    end if;
+
+    if v_item.flavor_id is not null and (
+      v_item.found_flavor_id is null
+      or v_item.flavor_product_id <> v_item.product_id
+      or not v_item.flavor_active
+    ) then
+      raise exception 'Um dos sabores nao esta disponivel.';
+    end if;
+
+    -- adicionais deste item: existem, ativos, aceitos pelo produto, sem repeticao
+    v_addon_count := 0;
+    v_addon_sum := 0;
+    v_addon_json := '[]'::jsonb;
+
+    if cardinality(v_item.addon_ids) > 0 then
+      if cardinality(v_item.addon_ids) > 10 then
+        raise exception 'Adicionais demais em %.', v_item.name;
+      end if;
+
+      if (select count(distinct u) from unnest(v_item.addon_ids) u)
+         <> cardinality(v_item.addon_ids) then
+        raise exception 'Adicional repetido em %.', v_item.name;
+      end if;
+
+      select count(*)::integer,
+             coalesce(sum(a.price_cents), 0)::integer,
+             coalesce(
+               jsonb_agg(
+                 jsonb_build_object('addon_id', a.id, 'name', a.name, 'price_cents', a.price_cents)
+                 order by a.sort_order, a.name
+               ),
+               '[]'::jsonb
+             )
+        into v_addon_count, v_addon_sum, v_addon_json
+        from public.addons a
+        join public.product_addons pa
+          on pa.addon_id = a.id and pa.product_id = v_item.product_id
+       where a.id = any (v_item.addon_ids) and a.active;
+
+      if v_addon_count <> cardinality(v_item.addon_ids) then
+        raise exception 'Um dos adicionais nao esta disponivel para %.', v_item.name;
+      end if;
+    end if;
+
+    v_unit := coalesce(v_item.flavor_price, v_item.price_cents) + v_addon_sum;
+    if v_item.price_on_request then
+      v_unit := 0;
+    end if;
+    v_total := v_total + v_unit * v_item.qty;
+
+    -- pronta entrega nao gasta pontos e nao entra no calculo do prazo
+    -- (adicionais nunca gastam pontos)
+    if not v_item.is_ready_made then
+      v_points := v_points + v_item.production_points * v_item.qty;
+      v_product_ids := v_product_ids || v_item.product_id;
+    end if;
+
+    v_lines := v_lines || jsonb_build_array(jsonb_build_object(
+      'product_id', v_item.product_id,
+      'product_name', v_item.name,
+      'flavor_name', v_item.flavor_name,
+      'unit_price_cents', v_unit,
+      'quantity', v_item.qty,
+      'points', v_item.production_points,
+      'ready_made', v_item.is_ready_made,
+      'addons', v_addon_json
+    ));
+  end loop;
+
+  -- 6. prazo minimo (so das encomendas; sem encomenda, vale "nao pode ser no passado")
+  v_pickup_at := (v_slot.production_date + v_slot.slot_time) at time zone 'America/Sao_Paulo';
+  v_earliest := public.earliest_pickup(v_product_ids);
+  v_express_at := public.express_earliest_pickup(v_product_ids);
+
+  if v_express_at is not null and v_express_at < v_earliest then
+    v_is_express := v_pickup_at >= v_express_at and v_pickup_at < v_earliest;
+    v_earliest := v_express_at;
+  end if;
+
+  if v_pickup_at < v_earliest then
+    raise exception 'Prazo insuficiente. A primeira retirada possivel e %.',
+      to_char(v_earliest at time zone 'America/Sao_Paulo', 'DD/MM/YYYY HH24:MI');
+  end if;
+
+  -- 7. cliente (um telefone = um cliente) e limite de pendentes
+  insert into public.customers (name, phone)
+  values (v_name, v_phone)
+  on conflict (phone) do update set phone = excluded.phone
+  returning id into v_customer_id;
+
+  select count(*) into v_pending
+    from public.orders
+   where customer_id = v_customer_id
+     and status = 'pending'
+     and hold_expires_at > now();
+
+  if v_pending >= v_max_pending then
+    raise exception 'Voce ja tem pedidos aguardando confirmacao. Aguarde a resposta da loja.';
+  end if;
+  -- fila unica: um pedido por vez confere o teto global e grava
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('boloscaseiros:teto_pendentes'));
+  if public.pending_orders_total() >= v_max_total then
+    raise exception 'Estamos com muitos pedidos em analise agora. Tente de novo em alguns minutos ou chame a loja no WhatsApp.';
+  end if;
+
+  -- 8. TRANCA O DIA; so depois olha pontos e estoque
+  perform 1 from public.production_days where id = v_slot.day_id for update;
+
+  -- regras de horario (manha com limite de vespera e capacidade); o dia ja esta trancado
+  v_slot_problem := public.slot_rule_problem(p_pickup_slot_id, p_items, now());
+
+  if v_slot_problem = 'manha_encerrada' then
+    raise exception 'Esse horario so aceita pedidos feitos ate as 19h do dia anterior.';
+  elsif v_slot_problem = 'horario_cheio' then
+    raise exception 'Esse horario ja esta cheio. Escolha outro horario.';
+  elsif v_slot_problem = 'expressa_ocupada' then
+    raise exception 'A vaga de encomenda rapida desse dia ja foi reservada. Escolha uma data mais adiante.';
+  end if;
+
+
+  if v_points > 0 then
+    v_available := public.day_available_points(v_slot.day_id);
+
+    if v_points > v_available then
+      raise exception 'Nao ha vagas suficientes nesse dia. Pontos livres: %, necessarios: %.',
+        v_available, v_points;
+    end if;
+  end if;
+
+  for v_stock in
+    select (l->>'product_id')::uuid as product_id,
+           min(l->>'product_name') as product_name,
+           sum((l->>'quantity')::integer)::integer as qty
+      from jsonb_array_elements(v_lines) l
+     where (l->>'ready_made')::boolean
+     group by 1
+  loop
+    v_stock_left := public.ready_available(v_slot.day_id, v_stock.product_id);
+
+    if v_stock.qty > v_stock_left then
+      raise exception 'Pronta entrega insuficiente para %. Restam: %.',
+        v_stock.product_name, greatest(v_stock_left, 0);
+    end if;
+  end loop;
+
+  -- 9. grava tudo
+  v_expires := now() + make_interval(hours => v_hold_hours);
+
+  insert into public.orders (customer_id, pickup_slot_id, total_cents, notes, hold_expires_at, is_express, price_on_request)
+  values (v_customer_id, p_pickup_slot_id, v_total,
+          nullif(btrim(coalesce(p_notes, '')), ''), v_expires, v_is_express, v_custom_count > 0)
+  returning id into v_order_id;
+
+  -- um item por vez, para ligar o recibo dos adicionais ao item certo
+  for v_line in
+    select t.line from jsonb_array_elements(v_lines) as t(line)
+  loop
+    insert into public.order_items
+      (order_id, product_id, product_name, flavor_name, unit_price_cents, quantity, points_per_unit)
+    values (v_order_id,
+            (v_line.line->>'product_id')::uuid,
+            v_line.line->>'product_name',
+            v_line.line->>'flavor_name',
+            (v_line.line->>'unit_price_cents')::integer,
+            (v_line.line->>'quantity')::integer,
+            (v_line.line->>'points')::integer)
+    returning id into v_order_item_id;
+
+    insert into public.order_item_addons (order_item_id, addon_id, addon_name, unit_price_cents)
+    select v_order_item_id,
+           (a->>'addon_id')::uuid,
+           a->>'name',
+           (a->>'price_cents')::integer
+      from jsonb_array_elements(v_line.line->'addons') a;
+  end loop;
+
+  if v_points > 0 then
+    insert into public.production_reservations (order_id, production_day_id, points)
+    values (v_order_id, v_slot.day_id, v_points);
+  end if;
+
+  return jsonb_build_object(
+    'order_id', v_order_id,
+    'total_cents', v_total,
+    'deposit_cents', case when v_custom_count > 0 then 0 else (v_total + 1) / 2 end,
+    'price_on_request', v_custom_count > 0,
+    'hold_expires_at', v_expires
+  );
+end;
+$function$
