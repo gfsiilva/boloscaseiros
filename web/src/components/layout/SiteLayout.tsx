@@ -26,13 +26,19 @@ export default function SiteLayout() {
       <div className="bg-rose px-4 py-1.5 text-center text-xs text-white">
         Retirada na SQN 211 · Sem entrega · Encomende com antecedência
       </div>
-      <header className="border-b border-rosa-borda bg-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-          <Link to="/" className="leading-tight">
-            <span className="block font-display text-2xl">Juliete</span>
-            <span className="block text-[0.65rem] tracking-widest text-rose">
-              BOLOS CASEIROS
-            </span>
+            <header className="border-b border-rosa-borda bg-white">
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-2">
+          <Link
+            to="/"
+            aria-label="Juliete Bolos Caseiros, página inicial"
+            className="flex items-center"
+          >
+            <img
+              src="/logo.png"
+              alt="Juliete Bolos Caseiros"
+              height={64}
+              className="h-14 w-auto md:h-20"
+            />
           </Link>
 
           <nav aria-label="Menu do topo" className="flex items-center gap-3 text-sm">

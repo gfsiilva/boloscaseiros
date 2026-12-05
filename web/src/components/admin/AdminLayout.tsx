@@ -18,7 +18,7 @@ const itens = [
   { to: '/admin/pedidos', rotulo: 'Pedidos', icone: ClipboardList, fim: false },
   { to: '/admin/agenda', rotulo: 'Agenda', icone: CalendarDays, fim: false },
   { to: '/admin/produtos', rotulo: 'Produtos', icone: Package, fim: false },
-  { to: '/admin/despesas', rotulo: 'Despesas', icone: Wallet, fim: false },
+  { to: '/admin/financeiro', rotulo: 'Financeiro', icone: Wallet, fim: false },
 ]
 
 function MenuLateral({ aoNavegar }: { aoNavegar: () => void }) {
@@ -48,14 +48,8 @@ function MenuLateral({ aoNavegar }: { aoNavegar: () => void }) {
 
 function Marca() {
   return (
-    <div className="px-5 py-5">
-      <p
-        className="text-xl font-semibold text-[#4b3027]"
-        style={{ fontFamily: 'var(--font-display)' }}
-      >
-        Juliete
-      </p>
-      <p className="text-[11px] uppercase tracking-widest text-[#bf5068]">Bolos Caseiros</p>
+    <div className="flex justify-center px-5 py-6">
+      <img src="/logo.png" alt="Juliete Bolos Caseiros" height={112} className="h-28 w-auto" />
     </div>
   )
 }
